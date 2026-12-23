@@ -44,14 +44,14 @@ function NotFoundScene() {
         <defs>
           <linearGradient id="nf-digit" x1="88" y1="0" x2="472" y2="0" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--primary)" />
-            <stop offset=".52" stopColor="#2DD4BF" />
+            <stop offset=".52" stopColor="#A1A1AA" />
             <stop offset="1" stopColor="var(--accent)" />
           </linearGradient>
           <linearGradient id="nf-leaf" x1="150" y1="108" x2="340" y2="352" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#FFFFFF" />
-            <stop offset=".4" stopColor="#DCFCF0" />
-            <stop offset=".78" stopColor="#8DF2D9" />
-            <stop offset="1" stopColor="#4FE3CB" />
+            <stop offset=".4" stopColor="#E4E4E7" />
+            <stop offset=".78" stopColor="#A1A1AA" />
+            <stop offset="1" stopColor="#71717A" />
           </linearGradient>
         </defs>
 
@@ -118,12 +118,12 @@ function NotFoundScene() {
               <path d={LEAF_PATH} fill="url(#nf-leaf)" stroke="var(--card)" strokeWidth="22" strokeLinejoin="round" />
             </g>
             <g className="nf-eyes">
-              <ellipse cx="-7" cy="-8" rx="3.8" ry="4.5" fill="#063B33" />
-              <ellipse cx="11" cy="-10" rx="3.8" ry="4.5" fill="#063B33" />
+              <ellipse cx="-7" cy="-8" rx="3.8" ry="4.5" fill="#0A0A0A" />
+              <ellipse cx="11" cy="-10" rx="3.8" ry="4.5" fill="#0A0A0A" />
               <circle cx="-5.8" cy="-9.6" r="1.3" fill="#FFFFFF" opacity=".9" />
               <circle cx="12.2" cy="-11.6" r="1.3" fill="#FFFFFF" opacity=".9" />
             </g>
-            <path d="M -3 6 Q 3.5 12.5 10 5.5" fill="none" stroke="#063B33" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M -3 6 Q 3.5 12.5 10 5.5" fill="none" stroke="#0A0A0A" strokeWidth="3.2" strokeLinecap="round" />
             <circle cx="-19" cy="5" r="4.5" fill="var(--accent)" opacity=".42" />
             <circle cx="20" cy="2" r="4" fill="var(--accent)" opacity=".36" />
           </g>

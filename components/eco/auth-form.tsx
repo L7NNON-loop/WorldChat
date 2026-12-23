@@ -105,10 +105,16 @@ export function AuthForm({
     if (!identifier.trim()) return toast.error('Escreva o seu email ou nome de utilizador primeiro.')
     setForgotBusy(true)
     try {
-      const email = await resetPassword(identifier)
-      toast.success(`Enviámos um link de recuperação para ${email}.`, {
-        description: 'Abra o link no telemóvel ou no computador para criar uma nova palavra-passe.',
-      })
+      const result = await resetPassword(identifier)
+      if (result.channel === 'push') {
+        toast.success('Enviámos um aviso para o seu dispositivo.', {
+          description: 'Abra a notificação WorldChat para definir uma nova palavra-passe. Se não aparecer, verifique também o email.',
+        })
+      } else {
+        toast.success(`Enviámos um link de recuperação para ${result.email}.`, {
+          description: 'Abra o link no telemóvel ou no computador para criar uma nova palavra-passe.',
+        })
+      }
     } catch (err) {
       toast.error(authErrorMessage(err))
     } finally {

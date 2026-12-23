@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { Avatar } from '../avatar'
 import { GroupInviteCard } from '../group-invite'
 import { PostPreviewCard } from '../post-preview'
+import { ChatImageViewer } from './image-viewer'
 
 /** A message made only of emojis is shown as a large sticker. */
 const stickerPattern = /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u
@@ -134,6 +135,7 @@ export function MessageBubble({
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pressStart = useRef<{ x: number; y: number } | null>(null)
   const [anchor, setAnchor] = useState<ActionAnchor | null>(null)
+  const [imageOpen, setImageOpen] = useState(false)
   const myReaction = message.reactions?.[myUid] ?? null
 
   useEffect(() => () => clearTimeout(pressTimer.current), [])
@@ -259,12 +261,11 @@ export function MessageBubble({
             )}
 
             {kind === 'image' && message.mediaUrl && (
-              <a
-                href={message.mediaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => setImageOpen(true)}
                 className="block overflow-hidden rounded-[18px] bg-foreground/10"
-                aria-label="Abrir imagem"
+                aria-label="Ver imagem"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -276,7 +277,7 @@ export function MessageBubble({
                   draggable={false}
                   onContextMenu={(e) => e.preventDefault()}
                 />
-              </a>
+              </button>
             )}
 
             {kind === 'audio' && message.mediaUrl && (
@@ -381,6 +382,23 @@ export function MessageBubble({
           )}
         </div>
       </div>
+
+      {imageOpen && kind === 'image' && message.mediaUrl && (
+        <ChatImageViewer
+          url={message.mediaUrl}
+          alt={plainText || 'Imagem enviada na conversa'}
+          author={author}
+          caption={plainText}
+          mine={mine}
+          timeLabel={new Date(message.createdAt).toLocaleString('pt-PT', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          onClose={() => setImageOpen(false)}
+        />
+      )}
 
       {anchor &&
         typeof document !== 'undefined' &&

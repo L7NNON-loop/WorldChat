@@ -11,7 +11,7 @@ export function LogoMark({ className }: { className?: string }) {
       height={36}
       decoding="async"
       draggable={false}
-      className={cn('size-9 shrink-0 rounded-[26%] object-cover select-none', className)}
+      className={cn('size-9 shrink-0 rounded-[26%] object-cover grayscale select-none', className)}
     />
   )
 }

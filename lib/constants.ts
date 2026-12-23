@@ -208,29 +208,29 @@ export const TEXT_BACKGROUNDS: TextBackground[] = [
   {
     id: 'sem-filtro',
     label: 'Sem filtro',
-    background: 'linear-gradient(160deg, #ffffff 0%, #eef2f1 100%)',
-    color: '#0b1a1a',
-    quote: 'rgba(11, 26, 26, 0.08)',
+    background: 'linear-gradient(160deg, #ffffff 0%, #f1f1f3 100%)',
+    color: '#0a0a0a',
+    quote: 'rgba(10, 10, 10, 0.08)',
   },
   {
     id: 'esmeralda',
-    label: 'Esmeralda',
+    label: 'Grafite',
     background:
-      'radial-gradient(120% 120% at 0% 0%, rgba(20, 184, 166, 0.6) 0%, transparent 55%), linear-gradient(150deg, #0f766e 0%, #0b3f3b 60%, #0b1a1a 100%)',
+      'radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 55%), linear-gradient(150deg, #27272a 0%, #111113 60%, #050505 100%)',
     color: '#ffffff',
     quote: 'rgba(255, 255, 255, 0.16)',
   },
   {
     id: 'meia-noite',
     label: 'Meia-noite',
-    background: 'linear-gradient(160deg, #14282e 0%, #0b1a1a 70%, #061010 100%)',
+    background: 'linear-gradient(160deg, #1c1c20 0%, #0a0a0c 70%, #030303 100%)',
     color: '#ffffff',
     quote: 'rgba(255, 255, 255, 0.14)',
   },
   {
     id: 'oceano',
     label: 'Oceano',
-    background: 'linear-gradient(155deg, #0c4a6e 0%, #0f766e 100%)',
+    background: 'linear-gradient(155deg, #0c4a6e 0%, #0b2440 100%)',
     color: '#ffffff',
     quote: 'rgba(255, 255, 255, 0.16)',
   },
@@ -264,10 +264,10 @@ export const TEXT_BACKGROUNDS: TextBackground[] = [
   },
   {
     id: 'menta',
-    label: 'Menta',
-    background: 'linear-gradient(160deg, #d9f2e6 0%, #a7ddc6 100%)',
-    color: '#0b1a1a',
-    quote: 'rgba(11, 26, 26, 0.12)',
+    label: 'Névoa',
+    background: 'linear-gradient(160deg, #ececef 0%, #c9c9cf 100%)',
+    color: '#0a0a0a',
+    quote: 'rgba(10, 10, 10, 0.1)',
   },
 ]
 

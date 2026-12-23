@@ -39,69 +39,65 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #0b1a1a;
+  --foreground: #0a0a0a;
   --card: #ffffff;
-  --card-foreground: #0b1a1a;
+  --card-foreground: #0a0a0a;
   --popover: #ffffff;
-  --popover-foreground: #0b1a1a;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f5f4;
-  --secondary-foreground: #0b1a1a;
-  --muted: #f2f5f4;
-  --muted-foreground: #5f6f6d;
-  --accent: #f97316;
-  --accent-foreground: #ffffff;
-  --destructive: #e11d48;
-  --success: #0f766e;
-  --warning: #d97706;
-  --online: #16a34a;
-  --border: #e3e8e7;
-  --input: #e3e8e7;
-  --ring: #0f766e;
+  --popover-foreground: #0a0a0a;
+  --primary: #0a0a0a;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #0a0a0a;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b6b;
+  --accent: #0a0a0a;
+  --accent-foreground: #fafafa;
+  --destructive: #dc2626;
+  --success: #16a34a;
+  --warning: #b45309;
+  --online: #22c55e;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #0a0a0a;
   --radius: 0.875rem;
-  --brand-gradient: linear-gradient(135deg, #0f766e 0%, #14b8a6 45%, #f97316 100%);
+  --brand-gradient: linear-gradient(135deg, #18181b 0%, #3f3f46 60%, #52525b 100%);
 }
 
 .dark {
   color-scheme: dark;
-  --background: #07110f;
-  --foreground: #e9f4f1;
-  --card: #0c1a17;
-  --card-foreground: #e9f4f1;
-  --popover: #0c1a17;
-  --popover-foreground: #e9f4f1;
-  --primary: #2dd4bf;
-  --primary-foreground: #04211d;
-  --secondary: #112622;
-  --secondary-foreground: #e9f4f1;
-  --muted: #102420;
-  --muted-foreground: #98ada8;
-  --accent: #fb923c;
-  --accent-foreground: #2c1405;
-  --destructive: #fb7185;
-  --success: #2dd4bf;
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #141414;
+  --card-foreground: #fafafa;
+  --popover: #141414;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #fafafa;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1a1;
+  --accent: #fafafa;
+  --accent-foreground: #0a0a0a;
+  --destructive: #f87171;
+  --success: #4ade80;
   --warning: #fbbf24;
   --online: #4ade80;
-  --border: #1c3530;
-  --input: #1c3530;
-  --ring: #2dd4bf;
-  --brand-gradient: linear-gradient(135deg, #115e59 0%, #0d9488 48%, #ea580c 100%);
-}
-
-.dark .brand-gradient {
-  color: #ffffff;
+  --border: #262626;
+  --input: #262626;
+  --ring: #fafafa;
+  --brand-gradient: linear-gradient(135deg, #fafafa 0%, #d4d4d8 60%, #a1a1a1 100%);
 }
 
 /* Media viewers keep their cinematic dark look in both themes by pinning the light palette locally. */
 .on-stage {
   --background: #ffffff;
-  --foreground: #0b1a1a;
+  --foreground: #0a0a0a;
   --card: #ffffff;
-  --card-foreground: #0b1a1a;
-  --muted: #f2f5f4;
-  --muted-foreground: #7b8a88;
-  --border: #e3e8e7;
+  --card-foreground: #0a0a0a;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b6b;
+  --border: #e4e4e7;
 }
 
 @layer base {
@@ -169,18 +165,18 @@
 }
 
 @utility bubble-mine {
-  background-image: linear-gradient(135deg, #6d28d9 0%, #7c3aed 50%, #a855f7 100%);
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
 @utility story-ring {
-  background-image: conic-gradient(from 210deg, #0f766e, #14b8a6, #f97316, #0f766e);
+  background-image: conic-gradient(from 210deg, #0a0a0a, #52525b, #a1a1a1, #27272a, #0a0a0a);
 }
 
 @utility post-text-surface {
   background-image:
-    radial-gradient(120% 120% at 0% 0%, rgba(20, 184, 166, 0.6) 0%, transparent 55%),
-    linear-gradient(150deg, #0f766e 0%, #0b3f3b 60%, #0b1a1a 100%);
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
+    linear-gradient(150deg, #18181b 0%, #0a0a0a 60%, #000000 100%);
 }
 
 @utility no-scrollbar {

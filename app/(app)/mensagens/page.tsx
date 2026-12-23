@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { MessageCircle, Plus, Search, SquarePen, UserPlus, Users, X } from 'lucide-react'
+import { MessageCircle, Plus, Search, Sparkles, SquarePen, UserPlus, Users, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, UserName } from '@/components/eco/avatar'
 import { useComposer } from '@/components/eco/app-shell'
@@ -289,6 +289,8 @@ export default function MessagesPage() {
         </div>
       )}
 
+      {filter === 'all' && <AssistantChatRow />}
+
       {loading && entries.length === 0 ? (
         <Processing label="A carregar conversas..." />
       ) : shown.length === 0 ? (
@@ -376,6 +378,31 @@ export default function MessagesPage() {
           router.push(`/mensagens/${id}`)
         }}
       />
+    </div>
+  )
+}
+
+/** Meta AI-style pinned conversation that opens the WorldChat assistant. */
+function AssistantChatRow() {
+  return (
+    <div className="border-t border-border/60">
+      <Link href="/assistente" className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-muted/50">
+        <span className="relative flex size-[54px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Sparkles className="size-6" aria-hidden />
+          <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full border-2 border-background bg-online" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <p className="truncate text-[14.5px] font-semibold">Assistente WorldChat</p>
+            <span className="rounded-full border px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              IA
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+            Responde a perguntas sobre a app, a conta e a carteira
+          </p>
+        </div>
+      </Link>
     </div>
   )
 }

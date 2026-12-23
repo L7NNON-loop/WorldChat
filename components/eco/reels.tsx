@@ -253,6 +253,13 @@ function Reel({
   }, [active, paused])
 
   useEffect(() => {
+    const el = video.current
+    return () => {
+      el?.pause()
+    }
+  }, [])
+
+  useEffect(() => {
     return () => {
       if (tapTimer.current) window.clearTimeout(tapTimer.current)
     }
@@ -320,7 +327,7 @@ function Reel({
           style={safeMediaFilter(post.mediaFilter) ? { filter: safeMediaFilter(post.mediaFilter) } : undefined}
           muted={muted}
           playsInline
-          preload={near ? 'auto' : 'metadata'}
+          preload={active ? 'auto' : near ? 'metadata' : 'none'}
           disablePictureInPicture
           onClick={handleTap}
           onEnded={handleEnded}

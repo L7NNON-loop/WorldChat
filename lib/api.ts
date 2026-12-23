@@ -184,8 +184,8 @@ export const login = async (email: string, password: string) => {
 }
 
 export async function resetPassword(identifier: string) {
-  const data = await postJson<{ email: string }>('/api/auth/reset', { identifier: identifier.trim() })
-  return data.email
+  const data = await postJson<{ email: string; channel?: 'email' | 'push' }>('/api/auth/reset', { identifier: identifier.trim() })
+  return { email: data.email, channel: data.channel ?? 'email' }
 }
 
 /** Recovery links always open the deployed site, never a localhost dev redirect. */

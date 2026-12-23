@@ -14,6 +14,7 @@ import {
   Megaphone,
   MessageCircle,
   MoreHorizontal,
+  Play,
   Send,
   Trash2,
   Volume2,
@@ -38,6 +39,7 @@ import {
 } from '@/lib/constants'
 import { extractGroupLinkIds } from '@/lib/group-link'
 import { useList, useRtdb, useUser } from '@/lib/hooks'
+import { announceVideoPlayback, onOtherVideoPlayback } from '@/lib/video-playback'
 import type { Comment, Post, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
@@ -288,6 +290,8 @@ export function PostCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [muted, setMuted] = useState(true)
+  const [playing, setPlaying] = useState(false)
+  const [near, setNear] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [pressMode, setPressMode] = useState<PostActionMode | null>(null)
   const imagePress = usePressMenu(() =>
@@ -312,19 +316,50 @@ export function PostCard({
 
   useEffect(() => {
     const el = mediaRef.current
-    if (!el || !user) return
+    if (!el) return
     const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && e.intersectionRatio > 0.6) {
-          recordView(post.id, user.uid)
-          videoRef.current?.play().catch(() => {})
-        } else videoRef.current?.pause()
+      ([entry]) => {
+        if (entry.isIntersecting) setNear(true)
+        if (entry.isIntersecting && entry.intersectionRatio > 0.6 && user) recordView(post.id, user.uid)
+        // Leaving the post for another one stops the video instead of letting it play off-screen.
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.35) {
+          const video = videoRef.current
+          if (video && !video.paused) video.pause()
+        }
       },
-      { threshold: [0, 0.6] },
+      { threshold: [0, 0.35, 0.6], rootMargin: '240px 0px' },
     )
     io.observe(el)
     return () => io.disconnect()
   }, [post.id, user])
+
+  // Feed videos never autoplay: the person presses play, and only one inline video plays at once.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const stop = onOtherVideoPlayback(post.id, () => {
+      if (!video.paused) video.pause()
+    })
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && !video.paused) video.pause()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisibility)
+      video.pause()
+    }
+  }, [post.id])
+
+  function togglePlayback() {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) {
+      void video.play().catch(() => {})
+    } else {
+      video.pause()
+    }
+  }
 
   function doubleTap() {
     setBurst(Date.now())
@@ -391,18 +426,36 @@ export function PostCard({
           <>
             <video
               ref={videoRef}
-              src={post.mediaUrl}
-              className="aspect-[4/3] w-full bg-foreground object-contain"
+              {...(near ? { src: post.mediaUrl } : {})}
+              className="aspect-[4/3] w-full cursor-pointer bg-black object-contain"
               style={mediaFilter ? { filter: mediaFilter } : undefined}
               loop
               muted={muted}
               playsInline
               preload="metadata"
+              onClick={togglePlayback}
+              onPlay={() => {
+                setPlaying(true)
+                announceVideoPlayback(post.id)
+              }}
+              onPause={() => setPlaying(false)}
             />
+            {!playing && (
+              <button
+                type="button"
+                onClick={togglePlayback}
+                className="absolute inset-0 z-[1] flex items-center justify-center bg-black/20 transition hover:bg-black/30"
+                aria-label="Reproduzir vídeo"
+              >
+                <span className="flex size-16 items-center justify-center rounded-full bg-white/95 text-black shadow-xl transition active:scale-95">
+                  <Play className="size-7 translate-x-0.5 fill-current" aria-hidden />
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="absolute bottom-3 right-3 z-10 rounded-full bg-foreground/70 p-2 text-background backdrop-blur"
+              className="absolute bottom-3 right-3 z-10 rounded-full bg-black/65 p-2 text-white backdrop-blur transition hover:bg-black/80"
               aria-label={muted ? 'Ativar som' : 'Silenciar'}
             >
               {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}

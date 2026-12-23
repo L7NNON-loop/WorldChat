@@ -8,6 +8,7 @@ import { isPostId } from '@/lib/post-link'
 import type { Post } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { BalancePostSurface } from './balance-card'
+import { LazyVideo } from './lazy-video'
 import { StatsPostSurface } from './stats-card'
 import { TextPostSurface } from './text-post'
 
@@ -95,14 +96,7 @@ export function PostPreviewCard({
           />
         ) : kind === 'video' ? (
           <>
-            <video
-              src={`${post.mediaUrl}#t=0.1`}
-              className="size-full object-cover"
-              style={filter ? { filter } : undefined}
-              muted
-              playsInline
-              preload="metadata"
-            />
+            <LazyVideo src={post.mediaUrl ?? ''} className="size-full object-cover" style={filter ? { filter } : undefined} />
             <Video className="absolute right-1.5 top-1.5 size-3.5 text-background drop-shadow" aria-hidden />
           </>
         ) : (

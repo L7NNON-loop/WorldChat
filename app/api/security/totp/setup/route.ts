@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     errorCorrectionLevel: 'M',
     margin: 1,
     width: 260,
-    color: { dark: '#07110f', light: '#ffffff' },
+    color: { dark: '#0a0a0a', light: '#ffffff' },
   })
 
   return NextResponse.json({ account, secret, otpauthUri: uri, qr })

@@ -38,6 +38,7 @@ import {
   type MedalId,
 } from '@/lib/constants'
 import { useAllUsers, useList, usePosts, useRtdb } from '@/lib/hooks'
+import { LazyVideo } from './lazy-video'
 import type {
   AdOrder,
   Announcement,
@@ -539,7 +540,7 @@ function PostPreview({ post }: { post: Post }) {
   return (
     <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
       {kind === 'video' ? (
-        <video src={`${post.mediaUrl}#t=0.1`} className="size-full object-cover" muted playsInline preload="metadata" />
+        <LazyVideo src={post.mediaUrl ?? ''} className="size-full object-cover" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={post.mediaUrl} alt="" className="size-full object-cover" loading="lazy" />

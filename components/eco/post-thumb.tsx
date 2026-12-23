@@ -3,6 +3,7 @@ import { activeAd, postKind, safeMediaFilter } from '@/lib/constants'
 import type { Post } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { BalancePostSurface } from './balance-card'
+import { LazyVideo } from './lazy-video'
 import { StatsPostSurface } from './stats-card'
 import { TextPostSurface } from './text-post'
 
@@ -50,13 +51,10 @@ export function PostThumb({ post, className, imgClassName }: { post: Post; class
   if (kind === 'video') {
     return (
       <>
-        <video
-          src={post.mediaUrl}
+        <LazyVideo
+          src={post.mediaUrl ?? ''}
           className={cn('size-full object-cover', imgClassName)}
           style={filter ? { filter } : undefined}
-          muted
-          playsInline
-          preload="metadata"
         />
         <Clapperboard className="absolute right-2 top-2 size-4 text-background drop-shadow" />
         {adBadge}

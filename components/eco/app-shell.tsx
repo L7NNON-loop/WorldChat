@@ -15,6 +15,7 @@ import {
   PlusSquare,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -24,6 +25,7 @@ import { useConnection } from '@/lib/connection'
 import { supabaseConfigured } from '@/lib/config'
 import { useNotifications } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import { AssistantLauncher } from './assistant-launcher'
 import { Avatar } from './avatar'
 import { AuthScreen } from './auth-screen'
 import { DevCredit } from './dev-credit'
@@ -42,6 +44,7 @@ export const useComposer = () => useContext(ComposerContext)
 const NAV = [
   { href: '/', label: 'Início', icon: Home },
   { href: '/explorar', label: 'Explorar', icon: Compass },
+  { href: '/assistente', label: 'Assistente', icon: Sparkles },
   { href: '/reels', label: 'Reels', icon: Clapperboard },
   { href: '/mensagens', label: 'Mensagens', icon: MessageCircle },
   { href: '/notificacoes', label: 'Notificações', icon: Bell },
@@ -163,7 +166,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (profile.suspended) return <SuspendedScreen profile={profile} />
 
   const active = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
-  const immersive = pathname.startsWith('/reels') || pathname.startsWith('/criar') || /^\/mensagens\/.+/.test(pathname)
+  const immersive =
+    pathname.startsWith('/reels') ||
+    pathname.startsWith('/criar') ||
+    pathname.startsWith('/assistente') ||
+    /^\/mensagens\/.+/.test(pathname)
   const openComposer = (mode: ComposerMode = 'post') => {
     if (mode === 'story') {
       router.push('/criar?tipo=story')
@@ -181,6 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <ComposerContext.Provider value={openComposer}>
       <NotificationWatcher />
       <PushSync />
+      <AssistantLauncher />
       <input
         ref={galleryInputRef}
         type="file"

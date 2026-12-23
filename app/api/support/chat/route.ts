@@ -1,5 +1,7 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { allowRequest, clientIp } from '@/lib/server/rate-limit'
+import { bearerUser } from '@/lib/server/auth-helpers'
+import { sendPushToUid } from '@/lib/server/push-send'
 import { ELIGIBLE_VIEWS, MIN_WITHDRAW_MT, POST_REWARD_MT, REFERRAL_BONUS_MT, VERIFY_PRICE_MT, VERIFY_DAYS } from '@/lib/constants'
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@/lib/config'
 
@@ -131,7 +133,23 @@ export async function POST(request: Request) {
         { status: 200 },
       )
     }
-    return NextResponse.json({ reply: reply.slice(0, 4000) })
+    const trimmed = reply.slice(0, 4000)
+    // The reply must arrive even if the person already left the app: schedule a Web Push
+    // after the response is sent. The service worker keeps it quiet while the app is focused.
+    const asker = await bearerUser(request)
+    if (asker) {
+      after(async () => {
+        const body = trimmed.replace(/\s+/g, ' ').trim()
+        await sendPushToUid(asker.id, {
+          kind: 'assistant',
+          title: 'Assistente WorldChat',
+          body: body.length > 150 ? `${body.slice(0, 147)}…` : body,
+          url: '/assistente',
+          tag: `assistant-${asker.id}`,
+        }).catch(() => undefined)
+      })
+    }
+    return NextResponse.json({ reply: trimmed })
   } catch {
     return NextResponse.json({ message: 'O assistente demorou a responder. Verifique a ligação e tente novamente.' }, { status: 504 })
   } finally {

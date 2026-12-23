@@ -11,6 +11,7 @@ import { Avatar, UserName } from './avatar'
 import { useComposer } from './app-shell'
 import { DevCredit } from './dev-credit'
 import { FollowPill } from './follow-button'
+import { LazyVideo } from './lazy-video'
 import { EmptyState, Processing } from './modal'
 import { PostCard } from './post-card'
 import { StoriesBar } from './stories'
@@ -73,7 +74,7 @@ function VideosStrip({ posts }: { posts: Post[] }) {
               aria-label={`Ver vídeo${p.caption ? `: ${p.caption.slice(0, 50)}` : ''}`}
             >
               {postKind(p) === 'video' ? (
-                <video src={`${p.mediaUrl}#t=0.1`} className="size-full object-cover" muted playsInline preload="metadata" />
+                <LazyVideo src={p.mediaUrl ?? ''} className="size-full object-cover" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.mediaUrl} alt="" className="size-full object-cover" loading="lazy" />

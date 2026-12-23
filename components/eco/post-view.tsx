@@ -21,6 +21,7 @@ import {
 } from '@/lib/constants'
 import { extractGroupLinkIds } from '@/lib/group-link'
 import { useList, useRtdb, useUser } from '@/lib/hooks'
+import { announceVideoPlayback, onOtherVideoPlayback } from '@/lib/video-playback'
 import type { Comment, Post, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { BalancePostSurface } from './balance-card'
@@ -86,19 +87,27 @@ function PostDetailInner({ post }: { post: Post }) {
 
   useEffect(() => {
     const el = mediaRef.current
-    if (!el || !user) return
+    if (!el) return
     const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting && e.intersectionRatio > 0.5) {
-          recordView(post.id, user.uid)
-          videoRef.current?.play().catch(() => {})
-        } else videoRef.current?.pause()
+      ([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.35) {
+          const video = videoRef.current
+          if (video && !video.paused) video.pause()
+        }
       },
-      { threshold: [0, 0.5] },
+      { threshold: [0, 0.35] },
     )
     io.observe(el)
-    return () => io.disconnect()
-  }, [post.id, user])
+    const stop = onOtherVideoPlayback(post.id, () => {
+      const video = videoRef.current
+      if (video && !video.paused) video.pause()
+    })
+    return () => {
+      io.disconnect()
+      stop()
+      videoRef.current?.pause()
+    }
+  }, [post.id])
 
   function doubleTap() {
     setBurst(Date.now())
@@ -140,13 +149,14 @@ function PostDetailInner({ post }: { post: Post }) {
               <video
                 ref={videoRef}
                 src={post.mediaUrl}
-                className="max-h-[65dvh] w-full bg-foreground object-contain md:max-h-[calc(100dvh-7rem)]"
+                className="max-h-[65dvh] w-full bg-black object-contain md:max-h-[calc(100dvh-7rem)]"
                 style={mediaFilter ? { filter: mediaFilter } : undefined}
                 loop
                 controls
                 playsInline
                 muted
                 preload="metadata"
+                onPlay={() => announceVideoPlayback(post.id)}
               />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element

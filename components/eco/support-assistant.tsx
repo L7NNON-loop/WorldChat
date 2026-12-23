@@ -1,11 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Bot, RotateCcw, SendHorizontal, Sparkles } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Bot, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react'
+import { supabaseConfigured } from '@/lib/config'
+import { getSupabase } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { Spinner } from './modal'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string }
+
+const STORAGE_KEY = 'worldchat:assistant-chat'
 
 const SUGGESTIONS = [
   'Como recupero a minha palavra-passe?',
@@ -23,13 +27,76 @@ const WELCOME: Message = {
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
-export function SupportAssistant() {
+function readStored(): Message[] {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    if (!raw) return [WELCOME]
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return [WELCOME]
+    const clean: Message[] = []
+    for (const item of parsed) {
+      const m = item as Partial<Message> | null
+      if (!m) continue
+      if ((m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && typeof m.id === 'string') {
+        clean.push({ id: m.id, role: m.role, content: m.content })
+      }
+    }
+    if (!clean.length) return [WELCOME]
+    // A browser refresh mid-answer leaves a trailing user message; keep what we have and
+    // let the person ask again without showing a stuck typing indicator.
+    return clean.slice(-40)
+  } catch {
+    return [WELCOME]
+  }
+}
+
+function store(messages: Message[]) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-40)))
+  } catch {
+    /* private mode can block storage */
+  }
+}
+
+async function accessToken(): Promise<string | null> {
+  if (!supabaseConfigured) return null
+  try {
+    const { data } = await getSupabase().auth.getSession()
+    return data.session?.access_token ?? null
+  } catch {
+    return null
+  }
+}
+
+export function SupportAssistant({
+  fill = false,
+  onClose,
+  className,
+}: {
+  /** Stretch to the parent's height (used by the floating panel and the full-page assistant). */
+  fill?: boolean
+  onClose?: () => void
+  className?: string
+}) {
+  const uid = useId()
+  const titleId = `${uid}-title`
+  const inputId = `${uid}-input`
   const [messages, setMessages] = useState<Message[]>([WELCOME])
+  const [hydrated, setHydrated] = useState(false)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setMessages(readStored())
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (hydrated) store(messages)
+  }, [messages, hydrated])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -45,9 +112,13 @@ export function SupportAssistant() {
     setError('')
     setBusy(true)
     try {
+      const token = await accessToken()
       const res = await fetch('/api/support/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           messages: history.slice(-18).map(({ role, content: message }) => ({ role, content: message })),
         }),
@@ -88,20 +159,35 @@ export function SupportAssistant() {
     setMessages([WELCOME])
     setError('')
     setInput('')
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+      /* ignore */
+    }
   }
 
   const showSuggestions = messages.length === 1 && !busy
 
   return (
-    <section aria-labelledby="assistant-title" className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm">
-      <header className="flex items-center gap-3 border-b bg-muted/40 px-4 py-3">
-        <span className="relative flex size-10 shrink-0 items-center justify-center rounded-2xl brand-gradient text-primary-foreground">
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        'flex min-h-0 flex-col overflow-hidden border bg-card shadow-sm',
+        fill ? 'h-full rounded-none sm:rounded-3xl' : 'rounded-3xl',
+        className,
+      )}
+    >
+      <header className="flex items-center gap-3 border-b bg-card px-4 py-3">
+        <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Bot className="size-5" aria-hidden />
           <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-online" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id="assistant-title" className="font-display text-sm font-bold leading-tight">
+          <h2 id={titleId} className="flex items-center gap-1.5 font-display text-sm font-bold leading-tight">
             Assistente WorldChat
+            <span className="rounded-full border px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+              IA
+            </span>
           </h2>
           <p className="text-[11px] text-muted-foreground">Online · respostas inteligentes sobre o sistema</p>
         </div>
@@ -114,10 +200,23 @@ export function SupportAssistant() {
         >
           <RotateCcw className="size-3.5" aria-hidden /> Nova
         </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            aria-label="Fechar assistente"
+          >
+            <X className="size-[18px]" aria-hidden />
+          </button>
+        )}
       </header>
 
       <div
-        className="no-scrollbar flex h-[min(56dvh,26rem)] min-h-64 flex-col gap-2.5 overflow-y-auto scroll-smooth px-3.5 py-4 sm:px-4"
+        className={cn(
+          'no-scrollbar flex flex-col gap-2.5 overflow-y-auto scroll-smooth px-3.5 py-4 sm:px-4',
+          fill ? 'min-h-0 flex-1' : 'h-[min(56dvh,26rem)] min-h-64',
+        )}
         role="log"
         aria-live="polite"
         aria-label="Conversa com o assistente"
@@ -152,7 +251,7 @@ export function SupportAssistant() {
         <div ref={endRef} />
       </div>
 
-      <div className="flex flex-col gap-2 border-t px-3.5 pb-3.5 pt-3 sm:px-4">
+      <div className="flex shrink-0 flex-col gap-2 border-t px-3.5 pb-3.5 pt-3 sm:px-4">
         {showSuggestions && (
           <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5" aria-label="Perguntas sugeridas">
             {SUGGESTIONS.map((suggestion) => (
@@ -173,12 +272,12 @@ export function SupportAssistant() {
           </p>
         )}
         <form onSubmit={submit} className="flex items-center gap-2">
-          <label htmlFor="support-assistant-input" className="sr-only">
+          <label htmlFor={inputId} className="sr-only">
             Escreva a sua mensagem
           </label>
           <input
             ref={inputRef}
-            id="support-assistant-input"
+            id={inputId}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -192,7 +291,7 @@ export function SupportAssistant() {
             type="submit"
             disabled={busy || !input.trim()}
             aria-label="Enviar mensagem"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full brand-gradient text-primary-foreground shadow-md shadow-primary/20 transition hover:brightness-105 active:scale-95 disabled:opacity-45"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 transition hover:opacity-90 active:scale-95 disabled:opacity-45"
           >
             {busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-[18px]" aria-hidden />}
           </button>

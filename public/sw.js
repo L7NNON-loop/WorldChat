@@ -188,7 +188,7 @@ async function offlineResponse() {
   const cached = await caches.match(OFFLINE_URL)
   if (cached) return cached
   return new Response(
-    '<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem ligação · WorldChat</title><body style="margin:0;display:grid;min-height:100dvh;place-items:center;background:#07110f;color:#e9f4f1;font-family:system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="margin:0 0 8px;font-size:24px">Sem ligação à internet</h1><p style="margin:0 0 20px;opacity:.72;line-height:1.5">Verifique a rede e tente novamente.</p><button onclick="location.reload()" style="border:0;border-radius:999px;padding:12px 22px;font-weight:700;background:#2dd4bf;color:#04211d">Tentar novamente</button></div></body></html>',
+    '<!doctype html><html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem ligação · WorldChat</title><body style="margin:0;display:grid;min-height:100dvh;place-items:center;background:#0a0a0a;color:#fafafa;font-family:system-ui,sans-serif;text-align:center;padding:24px\"><div><h1 style=\"margin:0 0 8px;font-size:24px\">Sem ligação à internet</h1><p style=\"margin:0 0 20px;opacity:.72;line-height:1.5\">Verifique a rede e tente novamente.</p><button onclick=\"location.reload()\" style=\"border:0;border-radius:999px;padding:12px 22px;font-weight:700;background:#fafafa;color:#0a0a0a\">Tentar novamente</button></div></body></html>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
   )
 }
