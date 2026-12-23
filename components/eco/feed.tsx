@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context'
 import { useBlockedUsers } from '@/lib/blocks'
 import { ELIGIBLE_VIEWS, POST_REWARD_MT, WATCH_REWARD_MT, activeAd, formatCount, postKind, totalViews } from '@/lib/constants'
 import { useAllUsers, usePosts, useRtdb } from '@/lib/hooks'
+import { isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Announcement, Post, UserProfile } from '@/lib/types'
 import { Avatar, UserName } from './avatar'
 import { useComposer } from './app-shell'
@@ -27,6 +28,7 @@ type Entry =
 
 /** A suggested account's newest post, shown inline like a regular post with a suggestion header. */
 function SuggestedPost({ user, post, onDismiss }: { user: UserProfile; post: Post; onDismiss: () => void }) {
+  const now = usePresenceNow()
   return (
     <section
       className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(11,26,26,0.05)]"
@@ -34,7 +36,7 @@ function SuggestedPost({ user, post, onDismiss }: { user: UserProfile; post: Pos
     >
       <header className="flex items-center gap-2.5 px-3.5 pb-1 pt-3">
         <Link href={`/u/${user.username}`} className="shrink-0" aria-label={`Perfil de ${user.username}`}>
-          <Avatar user={user} size={34} online={user.online} />
+          <Avatar user={user} size={34} online={isUserOnline(user, now)} />
         </Link>
         <div className="min-w-0 flex-1">
           <Link href={`/u/${user.username}`} className="inline-flex max-w-full">
@@ -100,6 +102,7 @@ function VideosStrip({ posts }: { posts: Post[] }) {
 
 /** Compact tiles suggesting people to follow. */
 function SuggestionsStrip({ users, onDismiss }: { users: UserProfile[]; onDismiss: (uid: string) => void }) {
+  const now = usePresenceNow()
   return (
     <section className="rounded-2xl border border-border/80 bg-card px-3.5 py-3.5" aria-labelledby="feed-suggestions-title">
       <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -125,7 +128,7 @@ function SuggestionsStrip({ users, onDismiss }: { users: UserProfile[]; onDismis
               <X className="size-3.5" />
             </button>
             <Link href={`/u/${u.username}`} className="mt-1">
-              <Avatar user={u} size={44} online={u.online} />
+              <Avatar user={u} size={44} online={isUserOnline(u, now)} />
             </Link>
             <Link href={`/u/${u.username}`} className="w-full min-w-0">
               <UserName user={u} className="justify-center text-[12px]" />
@@ -184,6 +187,7 @@ export function Feed() {
   const { data: announcement } = useRtdb<Announcement>('settings/announcement')
   const { hidden } = useBlockedUsers(user?.uid)
   const openComposer = useComposer()
+  const now = usePresenceNow()
   const [dismissed, setDismissed] = useState<string[]>([])
   const [hideAnnouncement, setHideAnnouncement] = useState(false)
 
@@ -230,7 +234,7 @@ export function Feed() {
           !hidden.has(u.uid) &&
           !dismissed.includes(u.uid),
       )
-      .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || (a.username ?? '').localeCompare(b.username ?? ''))
+      .sort((a, b) => Number(isUserOnline(b, now)) - Number(isUserOnline(a, now)) || (a.username ?? '').localeCompare(b.username ?? ''))
 
     const withPosts = suggested
       .map((u) => ({ user: u, post: ranked.find((p) => p.uid === u.uid) }))
@@ -270,7 +274,7 @@ export function Feed() {
       out.push({ kind: 'suggestions', users: withoutPosts })
     }
     return out
-  }, [ranked, users, user?.uid, following, dismissed, hidden])
+  }, [ranked, users, user?.uid, following, dismissed, hidden, now])
 
   return (
     <div className="mx-auto flex max-w-5xl justify-center gap-14 md:px-6 md:pt-6">

@@ -1,6 +1,7 @@
 'use client'
 
 import type { Session } from '@supabase/supabase-js'
+import { sendPresence } from './presence'
 import { getSupabase } from './supabase/client'
 
 export type SavedAccount = {
@@ -111,6 +112,7 @@ export async function addAccount(identifier: string, password: string) {
   const supabase = getSupabase()
   const current = (await supabase.auth.getSession()).data.session
   if (current) syncAccountSession(current)
+  if (current) await sendPresence(false)
 
   const res = await fetch('/api/auth/login', {
     method: 'POST',
@@ -146,6 +148,7 @@ export async function switchAccount(uid: string) {
   const supabase = getSupabase()
   const current = (await supabase.auth.getSession()).data.session
   if (current) syncAccountSession(current)
+  if (current) await sendPresence(false)
   const target = readAccounts().find((account) => account.uid === uid)
   if (!target) throw new Error('Esta conta já não está guardada neste dispositivo.')
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: target.refreshToken })

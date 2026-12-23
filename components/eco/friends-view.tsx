@@ -8,8 +8,9 @@ import { Check, MessageCircle, Search, UserMinus, UserPlus, Users, X } from 'luc
 import { acceptFriendRequest, declineFriendRequest, openDM, removeFriend } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { useBlockedUsers } from '@/lib/blocks'
-import { ACCOUNT_TYPES, accountTypeOf, inactivityLabel } from '@/lib/constants'
+import { ACCOUNT_TYPES, accountTypeOf } from '@/lib/constants'
 import { useAllUsers, useRtdb } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { FriendRequest, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
@@ -31,6 +32,7 @@ export function FriendsView() {
   const [q, setQ] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [autoPicked, setAutoPicked] = useState(false)
+  const now = usePresenceNow()
 
   const accountType = accountTypeOf(profile)
   const isPersonal = accountType === 'personal'
@@ -56,9 +58,9 @@ export function FriendsView() {
         if (!isPersonal && following?.[u.uid]) return false
         return true
       })
-      .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || Number(Boolean(b.category)) - Number(Boolean(a.category)))
+      .sort((a, b) => Number(isUserOnline(b, now)) - Number(isUserOnline(a, now)) || Number(Boolean(b.category)) - Number(Boolean(a.category)))
       .slice(0, 24)
-  }, [users, me, friends, incoming, allRequests, following, isPersonal, hidden])
+  }, [users, me, friends, incoming, allRequests, following, isPersonal, hidden, now])
 
   const term = q.trim().toLowerCase()
   const matches = (u?: UserProfile | null) =>
@@ -201,14 +203,14 @@ export function FriendsView() {
             {suggestionUsers.map((u) => (
               <li key={u.uid} className="flex items-center gap-3 p-3.5">
                 <Link href={`/u/${u.username}`} className="shrink-0">
-                  <Avatar user={u} size={48} online={u.online} />
+                  <Avatar user={u} size={48} online={isUserOnline(u, now)} />
                 </Link>
                 <Link href={`/u/${u.username}`} className="min-w-0 flex-1">
                   <UserName user={u} className="text-sm" />
                   <p className="truncate text-xs text-muted-foreground">{u.name}</p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {u.category ? `${u.category} · ` : ''}
-                    {inactivityLabel(u) || 'Novo na WorldChat'}
+                    {inactivityLabel(u, now) || 'Novo na WorldChat'}
                   </p>
                 </Link>
                 <FollowPill target={u} />
@@ -224,7 +226,7 @@ export function FriendsView() {
             {requestUsers.map((u) => (
               <li key={u.uid} className="flex items-center gap-3 p-3.5">
                 <Link href={`/u/${u.username}`} className="shrink-0">
-                  <Avatar user={u} size={48} online={u.online} />
+                  <Avatar user={u} size={48} online={isUserOnline(u, now)} />
                 </Link>
                 <Link href={`/u/${u.username}`} className="min-w-0 flex-1">
                   <UserName user={u} className="text-sm" />
@@ -263,11 +265,11 @@ export function FriendsView() {
             {friendUsers.map((u) => (
               <li key={u.uid} className="flex items-center gap-3 p-3.5">
                 <Link href={`/u/${u.username}`} className="shrink-0">
-                  <Avatar user={u} size={48} online={u.online} />
+                  <Avatar user={u} size={48} online={isUserOnline(u, now)} />
                 </Link>
                 <Link href={`/u/${u.username}`} className="min-w-0 flex-1">
                   <UserName user={u} className="text-sm" />
-                  <p className="truncate text-xs text-muted-foreground">{inactivityLabel(u) || u.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{inactivityLabel(u, now) || u.name}</p>
                 </Link>
                 <button
                   onClick={() => message(u.uid)}
@@ -295,7 +297,7 @@ export function FriendsView() {
           {followingUsers.map((u) => (
             <li key={u.uid} className="flex items-center gap-3 p-3.5">
               <Link href={`/u/${u.username}`} className="shrink-0">
-                <Avatar user={u} size={48} online={u.online} />
+                <Avatar user={u} size={48} online={isUserOnline(u, now)} />
               </Link>
               <Link href={`/u/${u.username}`} className="min-w-0 flex-1">
                 <UserName user={u} className="text-sm" />

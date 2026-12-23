@@ -13,8 +13,8 @@ import { Modal, Processing } from '@/components/eco/modal'
 import { ReportModal } from '@/components/eco/report-modal'
 import { markChatDelivered, markChatRead, setMessageReaction, toggleBlock, votePoll } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { inactivityLabel } from '@/lib/constants'
 import { useAllUsers, useList, useRtdb } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Chat, Message } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -52,6 +52,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const { data: reads } = useRtdb<Record<string, number>>(`chatReads/${id}`)
   const { data: delivered } = useRtdb<Record<string, number>>(`chatDelivered/${id}`)
   const { data: pollVotes } = useRtdb<Record<string, Record<string, string>>>(`pollVotes/${id}`)
+  const pnow = usePresenceNow()
   const otherUid = chat?.type === 'dm' ? (Object.keys(chat.members).find((m) => m !== user?.uid) ?? null) : null
   const { data: iBlocked } = useRtdb<number>(user && otherUid ? `blocks/${user.uid}/${otherUid}` : null)
   const { data: blockedMe } = useRtdb<number>(user && otherUid ? `blocks/${otherUid}/${user.uid}` : null)
@@ -147,9 +148,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         : 'a escrever…'
       : chat.type === 'group'
         ? `${members.length} membros · toque para ver detalhes`
-        : other?.online
+        : isUserOnline(other, pnow)
           ? 'Online agora'
-          : inactivityLabel(other)
+          : inactivityLabel(other, pnow)
 
   async function onToggleBlock() {
     if (!otherUid) return
@@ -183,7 +184,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       {chat.type === 'group' ? (
         <GroupAvatar chat={chat} size={40} />
       ) : (
-        <Avatar user={other} size={40} online={other?.online} />
+        <Avatar user={other} size={40} online={isUserOnline(other, pnow)} />
       )}
       <span className="min-w-0 flex-1 text-left">
         {chat.type === 'group' ? (

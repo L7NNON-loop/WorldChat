@@ -144,13 +144,6 @@ export function formatDuration(ms?: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-export function inactivityLabel(user?: Pick<UserProfile, 'online' | 'lastSeen'> | null) {
-  if (!user) return ''
-  if (user.online) return 'Ativo agora'
-  if (!user.lastSeen) return 'Inativo'
-  return `Inativo há ${timeAgo(user.lastSeen)}`
-}
-
 export const CATEGORIES = [
   'Criador de conteúdo',
   'Artista',
@@ -403,8 +396,8 @@ export function formatMT(n: number) {
   return `${n.toLocaleString('pt-MZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MT`
 }
 
-export function timeAgo(ts: number) {
-  const s = Math.max(1, Math.floor((Date.now() - ts) / 1000))
+export function timeAgo(ts: number, now = Date.now()) {
+  const s = Math.max(1, Math.floor((now - ts) / 1000))
   if (s < 60) return `${s} s`
   const m = Math.floor(s / 60)
   if (m < 60) return `${m} min`
