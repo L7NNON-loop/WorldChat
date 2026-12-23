@@ -32,9 +32,9 @@ services:
         sync: false
       - key: privateKey
         sync: false
-      # Optional: your public URL (https://seu-dominio) for push icons/links and reset emails.
+      # Public origin for push icons/links and password-reset emails.
       - key: NEXT_PUBLIC_SITE_URL
-        sync: false
+        value: https://worldchat.onrender.com
       # Optional: email recovery through Resend.
       - key: RESEND_API_KEY
         sync: false
