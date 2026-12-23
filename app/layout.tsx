@@ -31,6 +31,7 @@ export const metadata: Metadata = {
   keywords: ['WorldChat', 'rede social', 'Moçambique', 'publicações', 'reels', 'histórias', 'mensagens', 'criadores de conteúdo'],
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'WorldChat', statusBarStyle: 'default' },
+  formatDetection: { telephone: false, address: false, email: false },
   icons: {
     icon: [
       { url: '/logo.svg', type: 'image/svg+xml' },
@@ -66,6 +67,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  colorScheme: 'light dark',
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

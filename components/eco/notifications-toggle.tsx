@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BellOff, BellRing } from 'lucide-react'
 import { toast } from 'sonner'
 import { disableAlerts, enableAlerts, useAlertSettings } from '@/lib/browser-notifications'
@@ -13,6 +13,13 @@ import { cn } from '@/lib/utils'
 export function NotificationToggle({ className }: { className?: string }) {
   const settings = useAlertSettings()
   const [busy, setBusy] = useState(false)
+  const [ios, setIos] = useState(false)
+
+  useEffect(() => {
+    const ua = navigator.userAgent
+    const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+    setIos(/iPad|iPhone|iPod/.test(ua) || touchMac)
+  }, [])
 
   async function toggle() {
     if (busy) return
@@ -49,7 +56,9 @@ export function NotificationToggle({ className }: { className?: string }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold">Notificações indisponíveis</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            Este navegador não suporta notificações. Instale a WorldChat ou abra-a no Chrome, Safari ou Edge.
+            {ios
+              ? 'No iPhone e iPad, instale primeiro a WorldChat: no Safari toque em Partilhar → Adicionar ao Ecrã Principal e ative as notificações dentro da app instalada.'
+              : 'Este navegador não suporta notificações. Instale a WorldChat ou abra-a no Chrome, Safari ou Edge.'}
           </p>
         </div>
       </div>
@@ -98,7 +107,17 @@ export function NotificationToggle({ className }: { className?: string }) {
             </span>
           )}
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+          {description}
+          {ios && !settings.installed && (
+            <>
+              {' '}
+              <strong className="font-semibold text-foreground">
+                No iPhone/iPad, instale a app pelo Safari (Partilhar → Adicionar ao Ecrã Principal) para receber notificações.
+              </strong>
+            </>
+          )}
+        </p>
       </div>
       <button
         type="button"

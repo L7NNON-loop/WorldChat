@@ -20,19 +20,38 @@ export function usernameKey(value: string) {
     .replace(/\./g, '-')
 }
 
-/** Resolves an email or username handle to the account email using the service role. */
-export async function resolveEmail(identifier: string): Promise<{ email?: string; status?: number; code?: string; message?: string }> {
+type ResolvedAccount = { uid?: string; email?: string; status?: number; code?: string; message?: string }
+
+/** Resolves an email or username handle to the account email and id using the service role. */
+export async function resolveEmail(identifier: string): Promise<ResolvedAccount> {
   const value = identifier.trim().toLowerCase()
   if (!value) return { status: 400, code: 'auth/missing-identifier', message: 'Escreva o seu email ou nome de utilizador.' }
-  if (value.includes('@')) return { email: value }
+  const admin = createAdminClient()
+  if (value.includes('@')) {
+    const { data } = await admin.from('profile_private').select('user_id').eq('email', value).maybeSingle()
+    return { email: value, ...(data?.user_id ? { uid: String(data.user_id) } : {}) }
+  }
   const key = usernameKey(value)
   if (!key) return { status: 400, code: 'auth/missing-identifier', message: 'Escreva o seu email ou nome de utilizador.' }
-  const admin = createAdminClient()
   const { data: profile } = await admin.from('profiles').select('id').eq('username_key', key).maybeSingle()
   if (!profile) return { status: 404, code: 'auth/user-not-found', message: 'Não existe conta com este nome de utilizador.' }
   const { data: priv } = await admin.from('profile_private').select('email').eq('user_id', profile.id).maybeSingle()
   if (!priv?.email) return { status: 404, code: 'auth/user-not-found', message: 'Não foi possível encontrar o email desta conta.' }
-  return { email: String(priv.email).toLowerCase() }
+  return { uid: String(profile.id), email: String(priv.email).toLowerCase() }
+}
+
+/** Verifies the Supabase access token sent as a Bearer header. */
+export async function bearerUser(request: Request): Promise<{ id: string; email: string } | null> {
+  const header = request.headers.get('authorization') ?? ''
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+  if (!token) return null
+  try {
+    const { data, error } = await createAdminClient().auth.getUser(token)
+    if (error || !data.user) return null
+    return { id: data.user.id, email: data.user.email ?? '' }
+  } catch {
+    return null
+  }
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

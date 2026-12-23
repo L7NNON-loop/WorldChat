@@ -7,22 +7,36 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#063b33",
   "theme_color": "#0f766e",
   "lang": "pt",
   "dir": "ltr",
   "categories": ["social", "communication"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "/onboard-1.webp", "sizes": "480x640", "type": "image/webp", "form_factor": "narrow", "label": "Publicações e histórias na WorldChat" },
+    { "src": "/onboard-2.webp", "sizes": "480x640", "type": "image/webp", "form_factor": "narrow", "label": "Criadores de conteúdo a ganhar na WorldChat" },
+    { "src": "/onboard-3.webp", "sizes": "480x640", "type": "image/webp", "form_factor": "narrow", "label": "Mensagens privadas e grupos na WorldChat" }
+  ],
   "shortcuts": [
     {
       "name": "Mensagens",
       "short_name": "Mensagens",
       "url": "/mensagens",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Reels",
+      "short_name": "Reels",
+      "url": "/reels",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

@@ -1,4 +1,4 @@
-const VERSION = 'worldchat-v5'
+const VERSION = 'worldchat-v6'
 const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
 const OFFLINE_URL = '/offline.html'
@@ -7,7 +7,7 @@ const NAV_TIMEOUT_MS = 4000
 // interfering with hot reload through the page cache.
 const DEV_MODE = self.location.search.includes('dev=1')
 const VAPID_PUBLIC_KEY =
-  'BOMUIpS630D3TRohP_I7s_rkczUq6f1n3w9QGhFa1o-CqMXcOFFbtc9T0wencpr3D4xITbc8AmkEa7gTe4gcNSQ'
+  'BOvx-_SS5DuYDzNvtaneUyExQAS8c2t48cZBAkN7VNfph7lpKBQ64wlvobix54qvlJr9qjmJSOzDPYiXvO6zsRo'
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -118,8 +118,11 @@ self.addEventListener('push', (event) => {
         body: payload.body || 'Tem novidades para si.',
         tag: payload.tag || 'worldchat-push',
         renotify: true,
+        // The sender's photo (message, follow, like, comment...) goes where the app icon would be.
         icon: payload.icon || '/icon-192.png',
         badge: '/icon-192.png',
+        lang: 'pt-MZ',
+        dir: 'ltr',
         ...(payload.image ? { image: payload.image } : {}),
         timestamp: Date.now(),
         data: {

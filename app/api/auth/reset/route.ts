@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server'
+import { allowRequest, clientIp } from '@/lib/server/rate-limit'
 import { createPasswordClient, resolveEmail } from '@/lib/server/auth-helpers'
+import { siteOriginFromRequest } from '@/lib/server/site-url'
 
 export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
+  if (!allowRequest(`reset:${clientIp(request)}`, 8, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { code: 'auth/too-many-requests', message: 'Muitas tentativas. Tente novamente mais tarde.' },
+      { status: 429 },
+    )
+  }
+
   const body = (await request.json().catch(() => null)) as { identifier?: unknown } | null
   if (!body || typeof body.identifier !== 'string' || !body.identifier.trim()) {
     return NextResponse.json({ code: 'auth/missing-identifier', message: 'Escreva o seu email ou nome de utilizador.' }, { status: 400 })
@@ -14,9 +23,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ code: resolved.code, message: resolved.message }, { status: resolved.status ?? 404 })
   }
 
-  const origin = request.headers.get('origin') ?? new URL(request.url).origin
-  const base = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${origin}/auth/callback`
-  const redirectTo = `${base}${base.includes('?') ? '&' : '?'}next=${encodeURIComponent('/redefinir')}`
+  // The recovery link must open on the deployed site, never on a localhost redirect URL.
+  const origin = siteOriginFromRequest(request)
+  const redirectTo = `${origin}/redefinir`
 
   const supabase = createPasswordClient()
   const { error } = await supabase.auth.resetPasswordForEmail(resolved.email, { redirectTo })

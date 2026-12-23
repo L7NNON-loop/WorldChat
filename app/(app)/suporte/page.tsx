@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from 'react'
 import { limitToLast } from '@/lib/query'
 import { toast } from 'sonner'
-import { Mail, Phone } from 'lucide-react'
+import { LifeBuoy, Mail, MessageSquareText, Phone } from 'lucide-react'
 import { Spinner } from '@/components/eco/modal'
+import { SupportAssistant } from '@/components/eco/support-assistant'
 import { createTicket, replyTicket } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@/lib/config'
@@ -15,10 +16,13 @@ import { cn } from '@/lib/utils'
 
 const STATUS = { open: ['Aberto', 'bg-warning/15 text-warning'], answered: ['Respondido', 'bg-primary/10 text-primary'], closed: ['Fechado', 'bg-muted text-muted-foreground'] } as const
 
+type Tab = 'assistant' | 'tickets'
+
 export default function SupportPage() {
   const { user } = useAuth()
   const { list } = useList<Ticket>('tickets', [limitToLast(80)])
   const mine = list.filter((t) => t.uid === user?.uid).sort((a, b) => b.createdAt - a.createdAt)
+  const [tab, setTab] = useState<Tab>('assistant')
   const [form, setForm] = useState({ subject: '', category: 'Carteira e saques', message: '' })
   const [busy, setBusy] = useState(false)
 
@@ -36,33 +40,82 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6">
+    <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6">
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-2xl font-bold">Suporte</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Precisa de ajuda com a conta, a carteira ou uma publicação? Contacte-nos ou abra um pedido — a equipa responde aqui.
+          Fale com o Assistente WorldChat para respostas imediatas sobre a conta, a carteira, publicações e a aplicação — ou abra um
+          pedido para a equipa.
         </p>
       </header>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-3 rounded-2xl border p-4 hover:bg-muted"><Mail className="size-5 text-primary" /><span className="text-sm font-medium">{SUPPORT_EMAIL}</span></a>
-        <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-3 rounded-2xl border p-4 hover:bg-muted"><Phone className="size-5 text-primary" /><span className="text-sm font-medium">{SUPPORT_PHONE}</span></a>
+
+      <div className="grid grid-cols-2 gap-1.5 rounded-full border bg-muted/50 p-1.5" role="tablist" aria-label="Suporte">
+        <button
+          type="button"
+          role="tab"
+          id="support-tab-assistant"
+          aria-selected={tab === 'assistant'}
+          aria-controls="support-panel-assistant"
+          onClick={() => setTab('assistant')}
+          className={cn(
+            'flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold transition',
+            tab === 'assistant' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <MessageSquareText className="size-4" aria-hidden /> Assistente IA
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="support-tab-tickets"
+          aria-selected={tab === 'tickets'}
+          aria-controls="support-panel-tickets"
+          onClick={() => setTab('tickets')}
+          className={cn(
+            'flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold transition',
+            tab === 'tickets' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <LifeBuoy className="size-4" aria-hidden /> Pedidos e contactos
+        </button>
       </div>
 
-      <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl border p-5">
-        <h2 className="font-display text-lg font-semibold">Abrir pedido</h2>
-        <select aria-label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="h-11 rounded-xl border bg-muted/50 px-3 text-sm">
-          {['Carteira e saques', 'Conta', 'Publicações', 'Denúncia', 'Outro'].map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <input aria-label="Assunto" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Assunto" maxLength={100} className="h-11 rounded-xl border bg-muted/50 px-3 text-sm outline-none focus:border-primary" />
-        <textarea aria-label="Mensagem" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Descreva o problema..." rows={4} maxLength={2000} className="resize-none rounded-xl border bg-muted/50 p-3 text-sm leading-relaxed outline-none focus:border-primary" />
-        <button disabled={busy} className="flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">{busy ? <Spinner className="size-4" /> : 'Enviar'}</button>
-      </form>
+      {tab === 'assistant' && (
+        <div id="support-panel-assistant" role="tabpanel" aria-labelledby="support-tab-assistant">
+          <SupportAssistant />
+        </div>
+      )}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold">Os meus pedidos</h2>
-        {mine.length === 0 && <p className="text-sm text-muted-foreground">Sem pedidos ainda.</p>}
-        {mine.map((t) => <TicketCard key={t.id} ticket={t} from="user" />)}
-      </section>
+      {tab === 'tickets' && (
+        <div id="support-panel-tickets" role="tabpanel" aria-labelledby="support-tab-tickets" className="flex flex-col gap-6">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-3 rounded-2xl border p-4 hover:bg-muted">
+              <Mail className="size-5 text-primary" aria-hidden />
+              <span className="min-w-0 break-all text-sm font-medium">{SUPPORT_EMAIL}</span>
+            </a>
+            <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`} className="flex items-center gap-3 rounded-2xl border p-4 hover:bg-muted">
+              <Phone className="size-5 text-primary" aria-hidden />
+              <span className="text-sm font-medium">{SUPPORT_PHONE}</span>
+            </a>
+          </div>
+
+          <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl border p-5">
+            <h2 className="font-display text-lg font-semibold">Abrir pedido</h2>
+            <select aria-label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="h-11 rounded-xl border bg-muted/50 px-3 text-sm">
+              {['Carteira e saques', 'Conta', 'Publicações', 'Denúncia', 'Outro'].map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <input aria-label="Assunto" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Assunto" maxLength={100} className="h-11 rounded-xl border bg-muted/50 px-3 text-sm outline-none focus:border-primary" />
+            <textarea aria-label="Mensagem" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Descreva o problema..." rows={4} maxLength={2000} className="resize-none rounded-xl border bg-muted/50 p-3 text-sm leading-relaxed outline-none focus:border-primary" />
+            <button disabled={busy} className="flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">{busy ? <Spinner className="size-4" /> : 'Enviar'}</button>
+          </form>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="font-display text-lg font-semibold">Os meus pedidos</h2>
+            {mine.length === 0 && <p className="text-sm text-muted-foreground">Sem pedidos ainda.</p>}
+            {mine.map((t) => <TicketCard key={t.id} ticket={t} from="user" />)}
+          </section>
+        </div>
+      )}
     </div>
   )
 }

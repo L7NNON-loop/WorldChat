@@ -76,11 +76,24 @@ export async function syncPushSubscription(uid: string): Promise<void> {
   if (!uid || !pushSupported() || Notification.permission !== 'granted') return
   try {
     const registration = await ensureWorker()
+    const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
     let subscription = await registration.pushManager.getSubscription()
+    if (subscription) {
+      // A rotated VAPID key invalidates old subscriptions; replace them so alerts keep arriving.
+      const current = subscription.options?.applicationServerKey
+      const sameKey =
+        current &&
+        current.byteLength === applicationServerKey.byteLength &&
+        new Uint8Array(current).every((byte, index) => byte === applicationServerKey[index])
+      if (!sameKey) {
+        await subscription.unsubscribe().catch(() => {})
+        subscription = null
+      }
+    }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        applicationServerKey,
       })
     }
     const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }

@@ -188,15 +188,52 @@ export async function resetPassword(identifier: string) {
   return data.email
 }
 
-const recoveryRedirect = () => {
-  const base = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`
-  return `${base}${base.includes('?') ? '&' : '?'}next=${encodeURIComponent('/redefinir')}`
-}
+/** Recovery links always open the deployed site, never a localhost dev redirect. */
+const recoveryRedirect = () => `${window.location.origin}/redefinir`
 
 export async function sendPasswordChangeEmail(email: string) {
   const { error } = await sb().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: recoveryRedirect() })
   raise(authFailure(error))
 }
+
+/** Signs in with the 6-digit code from the authenticator app instead of the password. */
+export async function loginWithCode(identifier: string, code: string) {
+  const data = await postJson<{ access_token: string; refresh_token: string }>('/api/auth/login-code', {
+    identifier: identifier.trim(),
+    code: code.replace(/\D/g, ''),
+  })
+  const { error } = await sb().auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
+  raise(authFailure(error))
+}
+
+async function authedJson<T>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const send = async (forceRefresh: boolean) => {
+    const session = forceRefresh ? (await sb().auth.refreshSession()).data.session : (await sb().auth.getSession()).data.session
+    const token = session?.access_token
+    if (!token) throw authError('A sessão expirou. Entre novamente.', 'auth/no-current-user')
+    return fetch(url, {
+      method: init?.method ?? 'GET',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    })
+  }
+  let res = await send(false)
+  if (res.status === 401) res = await send(true)
+  const payload = (await res.json().catch(() => ({}))) as { message?: string; code?: string } & T
+  if (!res.ok) throw Object.assign(new Error(payload?.message || 'Ocorreu um erro.'), { code: payload?.code })
+  return payload
+}
+
+export const getTotpStatus = () => authedJson<{ enabled: boolean }>('/api/security/totp')
+
+export const setupTotp = () =>
+  authedJson<{ account: string; secret: string; otpauthUri: string; qr: string }>('/api/security/totp/setup', { method: 'POST', body: {} })
+
+export const enableTotp = (code: string) =>
+  authedJson<{ enabled: boolean }>('/api/security/totp/enable', { method: 'POST', body: { code: code.replace(/\D/g, '') } })
+
+export const disableTotp = (code: string) =>
+  authedJson<{ enabled: boolean }>('/api/security/totp/disable', { method: 'POST', body: { code: code.replace(/\D/g, '') } })
 
 export async function sendVerificationEmail() {
   const { data, error } = await sb().auth.getUser()

@@ -24,6 +24,7 @@ import { Avatar } from '@/components/eco/avatar'
 import { DevCredit } from '@/components/eco/dev-credit'
 import { Modal, Spinner } from '@/components/eco/modal'
 import { NotificationToggle } from '@/components/eco/notifications-toggle'
+import { QuickAccessCode } from '@/components/eco/quick-access-code'
 import { ThemeSettings } from '@/components/eco/theme-toggle'
 import { useInstallPrompt } from '@/components/eco/pwa-register'
 import { logout, saveProfile, sendPasswordChangeEmail, sendVerificationEmail, setAccountType } from '@/lib/api'
@@ -254,6 +255,7 @@ export default function SettingsPage() {
           <h2 className="font-display text-lg font-semibold">Segurança</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Alterações importantes, como a palavra-passe, são confirmadas com uma ligação de uso único enviada para o seu email.
+            Reforça o acesso com um código de acesso rápido.
           </p>
         </div>
         <div className="flex flex-col divide-y rounded-2xl border">
@@ -297,6 +299,7 @@ export default function SettingsPage() {
             </button>
           </div>
         </div>
+        <QuickAccessCode />
       </section>
 
       <form onSubmit={submit} className="flex flex-col gap-4">

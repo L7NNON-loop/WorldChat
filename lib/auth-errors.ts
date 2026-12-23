@@ -10,6 +10,9 @@ const MESSAGES: Record<string, string> = {
   'auth/invalid-action-code': 'Este código de verificação é inválido ou já expirou.',
   'auth/expired-action-code': 'Este código de verificação expirou. Peça um novo email.',
   'auth/too-many-requests': 'Muitas tentativas. Tente novamente mais tarde.',
+  'auth/invalid-code': 'Código inválido ou expirado. Verifique o código e tente novamente.',
+  'auth/no-current-user': 'A sessão expirou. Entre novamente.',
+  'totp/invalid-code': 'Código inválido. Verifique a hora do dispositivo e tente novamente.',
   'auth/network-request-failed': 'Sem ligação à internet.',
 }
 

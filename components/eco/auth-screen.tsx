@@ -1,31 +1,11 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { toast } from 'sonner'
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Gift,
-  Lock,
-  Mail,
-  MessagesSquare,
-  Sparkles,
-  UserRound,
-  Wallet,
-} from 'lucide-react'
-import { loginWithIdentifier, registerAccount, resetPassword } from '@/lib/api'
-import { authErrorMessage } from '@/lib/auth-errors'
+import { ArrowRight, Gift, LogIn, MessagesSquare, Sparkles, UserPlus, Wallet } from 'lucide-react'
 import { ELIGIBLE_VIEWS, POST_REWARD_MT, REFERRAL_BONUS_MT } from '@/lib/constants'
-import { supabaseConfigured } from '@/lib/config'
 import { DevCredit } from './dev-credit'
 import { Logo } from './logo'
-import { Spinner } from './modal'
 import { ThemeQuickToggle } from './theme-toggle'
-
-const field =
-  'h-12 w-full rounded-xl border bg-muted/50 pl-11 pr-11 text-[15px] outline-none transition focus:border-foreground focus:bg-background'
 
 const SHOTS = [
   { src: '/onboard-1.webp', alt: 'Publicações e histórias na WorldChat' },
@@ -52,58 +32,10 @@ const HIGHLIGHTS = [
 ] as const
 
 export function AuthScreen({ invitedBy }: { invitedBy?: string | null }) {
-  const [mode, setMode] = useState<'login' | 'register'>(invitedBy ? 'register' : 'login')
-  const [busy, setBusy] = useState(false)
-  const [show, setShow] = useState(false)
-  const [form, setForm] = useState({ identifier: '', email: '', password: '', confirm: '', terms: false })
-  const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!supabaseConfigured) return toast.error('O serviço de contas ainda não está configurado.')
-    if (mode === 'login') {
-      if (!form.identifier.trim()) return toast.error('Escreva o seu email ou nome de utilizador.')
-    } else {
-      if (form.password.length < 6) return toast.error('A palavra-passe deve ter pelo menos 6 caracteres.')
-      if (form.password !== form.confirm) return toast.error('As palavras-passe não coincidem.')
-      if (!form.terms) return toast.error('Aceite os Termos e Condições para continuar.')
-    }
-    setBusy(true)
-    try {
-      if (mode === 'login') await loginWithIdentifier(form.identifier, form.password)
-      else await registerAccount({ email: form.email, password: form.password, invitedBy })
-    } catch (err) {
-      toast.error(authErrorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function forgot() {
-    const identifier = mode === 'login' ? form.identifier : form.email
-    if (!identifier.trim()) return toast.error('Escreva o seu email ou nome de utilizador primeiro.')
-    try {
-      const email = await resetPassword(identifier)
-      toast.success(`Enviámos um link de recuperação para ${email}.`)
-    } catch (err) {
-      toast.error(authErrorMessage(err))
-    }
-  }
-
-  function switchMode() {
-    const next = mode === 'login' ? 'register' : 'login'
-    setMode(next)
-    setForm({
-      identifier: next === 'login' ? form.identifier || form.email : '',
-      email: next === 'register' ? form.email || (form.identifier.includes('@') ? form.identifier : '') : '',
-      password: '',
-      confirm: '',
-      terms: false,
-    })
-  }
+  const refQuery = invitedBy ? `?ref=${encodeURIComponent(invitedBy)}` : ''
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pb-6 pt-3 sm:px-6 md:px-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pb-6 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 md:px-8">
       <header className="flex items-center justify-between gap-3 py-2">
         <Logo />
         <ThemeQuickToggle />
@@ -116,12 +48,30 @@ export function AuthScreen({ invitedBy }: { invitedBy?: string | null }) {
           </span>
           <h1
             id="auth-hero-title"
-            className="font-display text-[2rem] font-bold leading-[1.05] tracking-tight text-balance sm:text-5xl"
+            className="font-display text-[2.1rem] font-bold leading-[1.04] tracking-tight text-balance sm:text-5xl"
           >
             Conecte-se com <span className="text-primary">milhões de pessoas</span>
           </h1>
           <p className="max-w-md text-pretty text-[15px] leading-relaxed text-muted-foreground">
             Partilhe fotos, vídeos e textos, converse em privado ou em grupo e transforme o que publica em dinheiro.
+          </p>
+
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center">
+            <Link
+              href={`/registar${refQuery}`}
+              className="flex h-13 items-center justify-center gap-2 rounded-full brand-gradient px-7 text-[15px] font-bold text-primary-foreground shadow-lg shadow-primary/25 transition hover:brightness-105 active:scale-[0.99]"
+            >
+              <UserPlus className="size-[18px]" aria-hidden /> Criar conta
+            </Link>
+            <Link
+              href={`/entrar${refQuery}`}
+              className="flex h-13 items-center justify-center gap-2 rounded-full border-2 border-foreground/15 bg-card px-7 text-[15px] font-bold text-foreground transition hover:border-foreground/35 hover:bg-muted active:scale-[0.99]"
+            >
+              Iniciar sessão <LogIn className="size-[18px]" aria-hidden />
+            </Link>
+          </div>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            É gratuito e leva menos de um minuto. <ArrowRight className="size-3.5" aria-hidden />
           </p>
 
           <div className="flex gap-2.5 sm:gap-3">
@@ -140,166 +90,34 @@ export function AuthScreen({ invitedBy }: { invitedBy?: string | null }) {
               />
             ))}
           </div>
+        </section>
 
-          <ul className="grid gap-2.5 sm:grid-cols-3">
+        <section aria-label="Vantagens da WorldChat" className="flex flex-col gap-3">
+          <ul className="grid gap-2.5">
             {HIGHLIGHTS.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex flex-col gap-1.5 rounded-2xl border bg-card p-3.5">
-                <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Icon className="size-4" aria-hidden />
+              <li key={title} className="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Icon className="size-5" aria-hidden />
                 </span>
-                <h2 className="text-[13px] font-bold leading-snug text-balance">{title}</h2>
-                <p className="text-xs leading-relaxed text-muted-foreground">{text}</p>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold leading-snug text-balance">{title}</h2>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{text}</p>
+                </div>
               </li>
             ))}
           </ul>
-        </section>
-
-        <section aria-labelledby="auth-form-title" className="mx-auto flex w-full max-w-sm flex-col gap-3 md:mx-0">
-          <form onSubmit={submit} className="flex flex-col gap-3 rounded-3xl border bg-card p-6 shadow-sm sm:p-8">
-            {mode === 'register' && (
-              <span className="mx-auto mb-1 rounded-full bg-muted px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Passo 1 de 2 · Conta
-              </span>
-            )}
-            <h2 id="auth-form-title" className="mb-1 text-center font-display text-2xl font-bold tracking-tight text-balance">
-              {mode === 'login' ? 'Entrar na sua conta' : 'Criar conta WorldChat'}
-            </h2>
-            <p className="mb-2 text-center text-sm leading-relaxed text-muted-foreground">
-              {mode === 'login'
-                ? 'Aceda às suas conversas, publicações e carteira.'
-                : 'Crie a conta agora. A seguir configuramos o seu perfil, passo a passo.'}
+          <div className="rounded-2xl border bg-muted/50 p-4">
+            <p className="text-sm font-semibold text-balance">Já tem conta WorldChat?</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Entre com a sua palavra-passe ou com o código de acesso rápido da sua aplicação de autenticação.
             </p>
-            {invitedBy && mode === 'register' && (
-              <p className="rounded-xl bg-primary/10 px-3 py-2 text-center text-xs font-medium text-primary">
-                Foi convidado por um amigo — ganhe {REFERRAL_BONUS_MT} MT de bónus
-              </p>
-            )}
-
-            {mode === 'login' ? (
-              <div className="relative">
-                <label className="sr-only" htmlFor="identifier">
-                  Email ou nome de utilizador
-                </label>
-                <UserRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  id="identifier"
-                  required
-                  type="text"
-                  className={field}
-                  placeholder="Email ou @utilizador"
-                  value={form.identifier}
-                  onChange={(e) => set('identifier', e.target.value)}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-              </div>
-            ) : (
-              <div className="relative">
-                <label className="sr-only" htmlFor="email">
-                  Email
-                </label>
-                <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  id="email"
-                  required
-                  type="email"
-                  className={field}
-                  placeholder="Email"
-                  value={form.email}
-                  onChange={(e) => set('email', e.target.value)}
-                  autoComplete="email"
-                />
-              </div>
-            )}
-
-            <div className="relative">
-              <label className="sr-only" htmlFor="password">
-                Palavra-passe
-              </label>
-              <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                id="password"
-                required
-                minLength={6}
-                type={show ? 'text' : 'password'}
-                className={field}
-                placeholder="Palavra-passe"
-                value={form.password}
-                onChange={(e) => set('password', e.target.value)}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              />
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted-foreground"
-                aria-label={show ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
-              >
-                {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
-            </div>
-
-            {mode === 'register' && (
-              <>
-                <div className="relative">
-                  <label className="sr-only" htmlFor="confirm">
-                    Confirmar palavra-passe
-                  </label>
-                  <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    id="confirm"
-                    required
-                    minLength={6}
-                    type={show ? 'text' : 'password'}
-                    className={field}
-                    placeholder="Confirmar palavra-passe"
-                    value={form.confirm}
-                    onChange={(e) => set('confirm', e.target.value)}
-                    autoComplete="new-password"
-                    aria-invalid={form.confirm.length > 0 && form.confirm !== form.password}
-                  />
-                </div>
-                {form.confirm.length > 0 && form.confirm !== form.password && (
-                  <p className="text-xs font-medium text-destructive">As palavras-passe não coincidem.</p>
-                )}
-                <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={form.terms}
-                    onChange={(e) => set('terms', e.target.checked)}
-                    className="mt-0.5 accent-[var(--foreground)]"
-                  />
-                  <span>
-                    Li e aceito os{' '}
-                    <Link href="/termos" className="font-semibold text-foreground underline" target="_blank">
-                      Termos e Condições
-                    </Link>
-                    .
-                  </span>
-                </label>
-              </>
-            )}
-
-            <button
-              disabled={busy}
-              className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background shadow-lg shadow-foreground/10 transition hover:bg-foreground/90 active:scale-[0.99] disabled:opacity-60"
+            <Link
+              href={`/entrar${refQuery}`}
+              className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
             >
-              {busy ? <Spinner className="size-4" /> : mode === 'login' ? 'Entrar' : 'Continuar'}
-              {!busy && <ArrowRight className="size-4" />}
-            </button>
-            {mode === 'login' && (
-              <button type="button" onClick={forgot} className="text-center text-xs font-medium text-primary">
-                Esqueceu-se da palavra-passe?
-              </button>
-            )}
-          </form>
-          <p className="rounded-2xl border bg-card p-4 text-center text-sm">
-            {mode === 'login' ? 'Não tem conta? ' : 'Já tem conta? '}
-            <button onClick={switchMode} className="font-semibold text-primary">
-              {mode === 'login' ? 'Registe-se' : 'Entrar'}
-            </button>
-          </p>
+              Iniciar sessão <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </div>
         </section>
       </div>
 

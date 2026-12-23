@@ -251,7 +251,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {!immersive && (
-          <header className="sticky top-0 z-30 flex h-13 items-center justify-between border-b bg-background/90 px-3 backdrop-blur md:hidden">
+          <header className="sticky top-0 z-30 flex h-[calc(3.25rem+env(safe-area-inset-top))] items-center justify-between border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
             <Link href="/" aria-label="WorldChat início">
               <Logo />
             </Link>

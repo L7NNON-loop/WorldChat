@@ -4,6 +4,6 @@
  * `privateKey` environment variable and is only read on the server.
  */
 export const VAPID_PUBLIC_KEY =
-  'BOMUIpS630D3TRohP_I7s_rkczUq6f1n3w9QGhFa1o-CqMXcOFFbtc9T0wencpr3D4xITbc8AmkEa7gTe4gcNSQ'
+  'BOvx-_SS5DuYDzNvtaneUyExQAS8c2t48cZBAkN7VNfph7lpKBQ64wlvobix54qvlJr9qjmJSOzDPYiXvO6zsRo'
 
-export const VAPID_SUBJECT = 'mailto:viriatobotega@gmail.com'
+export const VAPID_SUBJECT = 'mailto:jumafelix098@gmail.com'
