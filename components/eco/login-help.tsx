@@ -2,10 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { toast } from 'sonner'
 import { Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, MailCheck, ShieldCheck, Smartphone } from 'lucide-react'
-import { resetPassword } from '@/lib/api'
-import { authErrorMessage } from '@/lib/auth-errors'
 import { Modal, Spinner } from './modal'
 
 type Step = 'email' | 'password' | 'sent'
@@ -25,14 +22,12 @@ export function LoginHelp({
   const [step, setStep] = useState<Step>('email')
   const [identifier, setIdentifier] = useState(initialIdentifier)
   const [maskedEmail, setMaskedEmail] = useState('')
+  const [channel, setChannel] = useState<'email' | 'push'>('email')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [linkBusy, setLinkBusy] = useState(false)
   const [error, setError] = useState('')
-  const [blocked, setBlocked] = useState(false)
-  const [emailNote, setEmailNote] = useState('')
 
   useEffect(() => {
     if (open) {
@@ -41,9 +36,8 @@ export function LoginHelp({
       setPassword('')
       setConfirm('')
       setError('')
-      setBlocked(false)
-      setEmailNote('')
       setShow(false)
+      setChannel('email')
     }
   }, [open, initialIdentifier])
 
@@ -61,46 +55,23 @@ export function LoginHelp({
     if (password !== confirm) return setError('As palavras-passe não coincidem.')
     setBusy(true)
     setError('')
-    setBlocked(false)
-    setEmailNote('')
     try {
       const res = await fetch('/api/auth/help-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: identifier.trim(), password }),
       })
-      const data = (await res.json().catch(() => ({}))) as { email?: string; code?: string; message?: string }
-      if (!res.ok) {
-        if (data.code === 'auth/no-approval-device') setBlocked(true)
-        throw new Error(data.message || 'Não foi possível enviar o pedido de ajuda.')
-      }
+      const data = (await res.json().catch(() => ({}))) as { email?: string; channel?: 'email' | 'push'; message?: string }
+      if (!res.ok) throw new Error(data.message || 'Não foi possível enviar a confirmação. Tente novamente.')
       setMaskedEmail(data.email || identifier.trim())
+      setChannel(data.channel === 'push' ? 'push' : 'email')
       setPassword('')
       setConfirm('')
       setStep('sent')
     } catch (err) {
-      setError((err as Error)?.message || 'Não foi possível enviar o pedido de ajuda.')
+      setError((err as Error)?.message || 'Não foi possível enviar a confirmação. Tente novamente.')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function sendEmailLink() {
-    if (linkBusy) return
-    setLinkBusy(true)
-    setError('')
-    try {
-      const result = await resetPassword(identifier.trim())
-      setEmailNote(
-        result.channel === 'push'
-          ? 'Enviámos um aviso para o seu dispositivo com a ligação de recuperação.'
-          : `Enviámos uma ligação de recuperação para ${result.email}. Abra o email para definir a nova palavra-passe.`,
-      )
-      toast.success('Pedido de recuperação enviado.')
-    } catch (err) {
-      setError(authErrorMessage(err))
-    } finally {
-      setLinkBusy(false)
     }
   }
 
@@ -114,9 +85,10 @@ export function LoginHelp({
                 <LifeBuoy className="size-5" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-bold leading-snug">Não está a conseguir entrar? Quer ajuda?</p>
+                <p className="text-sm font-bold leading-snug">Não está a conseguir entrar?</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  Diga-nos o email da sua conta e ajudamos a definir uma nova palavra-passe com segurança.
+                  Escreva o email da conta, escolha uma nova palavra-passe e confirme pelo email. Funciona em qualquer
+                  dispositivo — não precisa do telemóvel antigo.
                 </p>
               </div>
             </div>
@@ -157,8 +129,9 @@ export function LoginHelp({
                 <ShieldCheck className="size-5" aria-hidden />
               </span>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Conta: <strong className="break-all text-foreground">{identifier}</strong>. Escolha a nova palavra-passe.
-                Para sua segurança, o pedido só é aplicado depois de o aprovar numa notificação do seu próprio dispositivo.
+                Conta: <strong className="break-all text-foreground">{identifier}</strong>. Escolha a nova palavra-passe e
+                confirme pelo email da conta. Ao abrir a ligação, a palavra-passe fica ativa e a sessão inicia-se nesse
+                dispositivo.
               </p>
             </div>
 
@@ -208,42 +181,14 @@ export function LoginHelp({
 
             <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-[11.5px] leading-relaxed text-muted-foreground">
               <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-              Vamos enviar uma notificação para os dispositivos onde a sua conta WorldChat está ligada. Abra-a e toque
-              em «Aprovar» para aplicar a nova palavra-passe. O pedido expira em 15 minutos.
+              Vamos enviar uma ligação de confirmação para o email da conta. Pode abri-la neste ou noutro dispositivo. A
+              ligação expira em pouco tempo.
             </p>
 
             {error && (
               <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium leading-relaxed text-destructive">
                 {error}
               </p>
-            )}
-            {emailNote && (
-              <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs font-medium leading-relaxed text-primary">
-                {emailNote}
-              </p>
-            )}
-            {blocked && (
-              <div className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-3">
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Alternativas: receber a ligação de recuperação por email (se disponível) ou falar com o suporte.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={sendEmailLink}
-                    disabled={linkBusy}
-                    className="flex h-9 items-center gap-1.5 rounded-full border bg-card px-3.5 text-xs font-semibold transition hover:bg-muted disabled:opacity-60"
-                  >
-                    {linkBusy ? <Spinner className="size-3.5" /> : <MailCheck className="size-4" aria-hidden />} Enviar link por email
-                  </button>
-                  <Link
-                    href="/suporte"
-                    className="flex h-9 items-center rounded-full border bg-card px-3.5 text-xs font-semibold transition hover:bg-muted"
-                  >
-                    Falar com o suporte
-                  </Link>
-                </div>
-              </div>
             )}
 
             <div className="flex flex-col gap-2">
@@ -252,15 +197,13 @@ export function LoginHelp({
                 disabled={busy}
                 className="flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60"
               >
-                {busy ? <Spinner className="size-4" /> : 'Enviar pedido de aprovação'}
+                {busy ? <Spinner className="size-4" /> : 'Guardar e enviar confirmação'}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setStep('email')
                   setError('')
-                  setBlocked(false)
-                  setEmailNote('')
                 }}
                 disabled={busy}
                 className="text-xs font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-60"
@@ -274,14 +217,26 @@ export function LoginHelp({
         {step === 'sent' && (
           <div className="flex flex-col items-center gap-3 py-2 text-center">
             <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Smartphone className="size-7" aria-hidden />
+              <MailCheck className="size-7" aria-hidden />
             </span>
-            <h3 className="font-display text-lg font-bold leading-tight">Verifique o seu dispositivo</h3>
+            <h3 className="font-display text-lg font-bold leading-tight">
+              {channel === 'push' ? 'Verifique o seu dispositivo' : 'Confirme no seu email'}
+            </h3>
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Enviámos uma notificação WorldChat para os dispositivos ligados a{' '}
-              <strong className="break-all text-foreground">{maskedEmail}</strong>. Abra a notificação e toque em{' '}
-              <strong className="text-foreground">Aprovar</strong> para definir a nova palavra-passe. Se não aparecer,
-              confirme que as notificações da WorldChat estão ligadas e peça novamente.
+              {channel === 'push' ? (
+                <>
+                  Enviámos um aviso para os dispositivos ligados a{' '}
+                  <strong className="break-all text-foreground">{maskedEmail}</strong>. Toque em{' '}
+                  <strong className="text-foreground">Aprovar</strong> para ativar a nova palavra-passe.
+                </>
+              ) : (
+                <>
+                  Enviámos uma ligação de confirmação para{' '}
+                  <strong className="break-all text-foreground">{maskedEmail}</strong>. Abra-a neste ou noutro dispositivo:
+                  a palavra-passe que escolheu fica ativa e a sessão inicia-se automaticamente. Se não chegar em alguns
+                  minutos, verifique o lixo ou peça novamente.
+                </>
+              )}
             </p>
             <div className="mt-1 flex w-full flex-col gap-2">
               <button
@@ -289,13 +244,18 @@ export function LoginHelp({
                 onClick={() => {
                   setStep('password')
                   setError('')
-                  setBlocked(false)
-                  setEmailNote('')
                 }}
                 className="flex h-11 items-center justify-center rounded-full border text-sm font-semibold transition hover:bg-muted"
               >
-                Enviar novamente
+                Pedir novamente
               </button>
+              <Link
+                href="/suporte"
+                onClick={onClose}
+                className="flex h-11 items-center justify-center rounded-full border text-sm font-semibold transition hover:bg-muted"
+              >
+                Falar com o suporte
+              </Link>
               <button
                 type="button"
                 onClick={onClose}

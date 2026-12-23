@@ -282,10 +282,13 @@ export type VerificationOrder = {
   amountMt: number
   name?: string
   phone?: string
+  paymentProof?: string
+  rejectionReason?: string
   status: OrderStatus
   createdAt: number
   startedAt?: number
   expiresAt?: number
+  processedAt?: number
 }
 
 export type AdOrder = {
@@ -300,10 +303,13 @@ export type AdOrder = {
   method: PaymentMethod
   name?: string
   phone?: string
+  paymentProof?: string
+  rejectionReason?: string
   status: OrderStatus
   createdAt: number
   startedAt?: number
   expiresAt?: number
+  processedAt?: number
 }
 
 export type Spend = {

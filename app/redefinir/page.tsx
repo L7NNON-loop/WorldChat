@@ -32,6 +32,7 @@ export default function ResetPasswordPage() {
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [applied, setApplied] = useState(false)
 
   useEffect(() => {
     if (!supabaseConfigured) {
@@ -44,12 +45,39 @@ export default function ResetPasswordPage() {
     let active = true
     let settled = false
 
-    const enterForm = (nextEmail?: string | null) => {
+    const enterForm = (nextEmail?: string | null, done = false) => {
       if (!active || settled) return
       settled = true
       setEmail(nextEmail ?? '')
       setError('')
-      setPhase('form')
+      setApplied(done)
+      setPhase(done ? 'done' : 'form')
+    }
+
+    const handleSession = (session: { access_token?: string; user?: { email?: string | null } } | null) => {
+      if (!active || settled) return
+      const nextEmail = session?.user?.email ?? ''
+      const token = session?.access_token
+      if (!token) return enterForm(nextEmail)
+      settled = true
+      void fetch('/api/auth/help-reset/apply', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then(async (res) => {
+          const data = (await res.json().catch(() => ({}))) as { applied?: boolean }
+          if (!active) return
+          setEmail(nextEmail)
+          setError('')
+          setApplied(Boolean(res.ok && data.applied))
+          setPhase(res.ok && data.applied ? 'done' : 'form')
+        })
+        .catch(() => {
+          if (!active) return
+          setEmail(nextEmail)
+          setError('')
+          setPhase('form')
+        })
     }
 
     const fallBackToLink = () => {
@@ -75,7 +103,7 @@ export default function ResetPasswordPage() {
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && session)) {
-        enterForm(session?.user.email ?? '')
+        handleSession(session)
       }
     })
 
@@ -83,13 +111,13 @@ export default function ResetPasswordPage() {
       try {
         if (code) {
           const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
-          if (!exchangeError && data.session) return enterForm(data.session.user.email ?? '')
+          if (!exchangeError && data.session) return handleSession(data.session)
         }
         if (tokenHash && otpType) {
           const type = otpType === 'recovery' ? 'recovery' : otpType === 'magiclink' ? 'magiclink' : null
           if (type) {
             const { data, error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
-            if (!otpError && data.session) return enterForm(data.session.user.email ?? '')
+            if (!otpError && data.session) return handleSession(data.session)
           }
         }
         if (hash.get('access_token') && hash.get('refresh_token')) {
@@ -97,10 +125,10 @@ export default function ResetPasswordPage() {
             access_token: hash.get('access_token') ?? '',
             refresh_token: hash.get('refresh_token') ?? '',
           })
-          if (!sessionError && data.session) return enterForm(data.session.user.email ?? '')
+          if (!sessionError && data.session) return handleSession(data.session)
         }
         const { data } = await supabase.auth.getSession()
-        if (data.session) return enterForm(data.session.user.email ?? '')
+        if (data.session) return handleSession(data.session)
       } catch {
         /* fall through to the "open the email link" screen */
       }
@@ -270,13 +298,15 @@ export default function ResetPasswordPage() {
               </span>
               <h1 className="font-display text-xl font-bold leading-tight text-balance">Palavra-passe atualizada</h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                A sua palavra-passe foi alterada com sucesso. Já pode entrar na sua conta WorldChat.
+                {applied
+                  ? 'A palavra-passe que escolheu na ajuda de início de sessão já está ativa. A sessão ficou iniciada neste dispositivo — pode entrar diretamente.'
+                  : 'A sua palavra-passe foi alterada com sucesso e a sessão ficou iniciada neste dispositivo.'}
               </p>
               <Link
                 href="/"
                 className="mx-auto mt-2 flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-semibold text-background transition hover:bg-foreground/90"
               >
-                Entrar na WorldChat
+                Abrir a WorldChat
               </Link>
             </div>
           )}

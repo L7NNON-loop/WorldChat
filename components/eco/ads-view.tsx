@@ -3,16 +3,29 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { CalendarDays, Check, Eye, MapPin, Megaphone, Wallet } from 'lucide-react'
-import { boostPost, validateMobileMoney } from '@/lib/api'
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Clock,
+  Eye,
+  MapPin,
+  Megaphone,
+  ReceiptText,
+  ShieldAlert,
+  Wallet,
+} from 'lucide-react'
+import { boostPost, validateMobileMoney, validatePaymentProof } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import {
   AD_PACKAGES,
   MAX_AD_USD,
   MIN_AD_USD,
+  PAYMENT_ACCOUNTS,
   USD_TO_MT,
   adPricing,
   formatCount,
+  formatDate,
   formatMT,
   formatUSD,
   timeAgo,
@@ -29,7 +42,21 @@ import { PostThumb } from './post-thumb'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const inputCls =
-  'h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm font-normal outline-none transition placeholder:text-muted-foreground focus:border-primary focus:bg-background'
+  'h-11 w-full rounded-xl border bg-background px-3 text-sm font-normal outline-none transition placeholder:text-muted-foreground focus:border-primary'
+
+function StepTitle({ step, title, hint }: { step: string; title: string; hint?: string }) {
+  return (
+    <div className="flex items-baseline gap-2.5">
+      <span className="flex size-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-background">
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h2 className="font-display text-lg font-bold leading-tight">{title}</h2>
+        {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
+  )
+}
 
 export function AdsView() {
   const { user, profile } = useAuth()
@@ -45,6 +72,7 @@ export function AdsView() {
   const [method, setMethod] = useState<PaymentMethod>('mpesa')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [proof, setProof] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [placed, setPlaced] = useState<'active' | 'pending' | null>(null)
@@ -87,7 +115,9 @@ export function AdsView() {
       return toast.error(`O orçamento deve estar entre $${MIN_AD_USD} e $${MAX_AD_USD}.`)
     if (method !== 'wallet') {
       const errs = validateMobileMoney({ method, name, phone })
-      if (Object.keys(errs).length) return setErrors(errs)
+      const proofIssue = validatePaymentProof(proof)
+      const next = { ...errs, ...(proofIssue ? { proof: proofIssue } : {}) }
+      if (Object.keys(next).length) return setErrors(next)
     }
     setBusy(true)
     try {
@@ -99,13 +129,15 @@ export function AdsView() {
         available: balance.available,
         name,
         phone,
+        paymentProof: proof,
       })
       if (order.status === 'active') {
         setPlaced('active')
         toast.success(`Publicação em destaque durante ${order.days} ${order.days === 1 ? 'dia' : 'dias'}!`)
       } else {
         setPlaced('pending')
-        toast.success('Pedido de anúncio enviado! Será ativado após a confirmação do pagamento.')
+        setProof('')
+        toast.success('Comprovativo recebido! O anúncio fica em análise até confirmarmos o pagamento.')
       }
     } catch (err) {
       toast.error((err as Error).message || 'Não foi possível criar o anúncio.')
@@ -118,11 +150,11 @@ export function AdsView() {
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6">
       <header className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
-          Anúncios <Megaphone className="size-6 text-accent" />
+          Turbinar publicações <Megaphone className="size-6 text-accent" aria-hidden />
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Turbine as suas publicações para aparecer em destaque no feed, no explorar, nos reels e no perfil. Escolha o
-          orçamento em dólares e pague com o saldo da carteira, M-Pesa ou e-Mola.
+          Coloque as suas publicações no topo do feed, no explorar, nos reels e no perfil. Escolha o orçamento e pague
+          com o saldo da carteira, M-Pesa ou e-Mola.
         </p>
       </header>
 
@@ -141,25 +173,36 @@ export function AdsView() {
           }
         />
       ) : (
-        <form onSubmit={submit} className="flex min-w-0 flex-col gap-7" noValidate>
+        <form onSubmit={submit} className="flex min-w-0 flex-col gap-8" noValidate>
           {placed && (
             <div
               className={cn(
-                'rounded-2xl border px-4 py-3 text-sm',
-                placed === 'active' ? 'border-primary/30 bg-primary/[0.06] text-foreground' : 'border-warning/30 bg-warning/[0.06] text-foreground',
+                'flex items-start gap-3 rounded-2xl border p-4 text-sm',
+                placed === 'active' ? 'border-primary/30 bg-primary/[0.06]' : 'border-warning/30 bg-warning/[0.06]',
               )}
               role="status"
             >
-              {placed === 'active'
-                ? 'Publicação em destaque! Já aparece com o emblema patrocinado em todos os lugares da WorldChat.'
-                : 'Pedido enviado. O anúncio será ativado assim que a equipa confirmar o pagamento.'}
+              <span
+                className={cn(
+                  'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                  placed === 'active' ? 'bg-primary/10 text-primary' : 'bg-warning/15 text-warning',
+                )}
+              >
+                {placed === 'active' ? <Check className="size-4" aria-hidden /> : <Clock className="size-4" aria-hidden />}
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold">{placed === 'active' ? 'Publicação em destaque' : 'Anúncio em análise'}</p>
+                <p className="mt-0.5 leading-relaxed text-muted-foreground">
+                  {placed === 'active'
+                    ? 'Já aparece com o emblema patrocinado em todos os lugares da WorldChat.'
+                    : 'O anúncio será ativado assim que a equipa confirmar o pagamento. Pode acompanhar o estado em «Os meus anúncios».'}
+                </p>
+              </div>
             </div>
           )}
 
           <section className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-bold">
-              <span className="mr-2 font-sans text-sm font-semibold text-muted-foreground">01</span>Escolha a publicação
-            </h2>
+            <StepTitle step="1" title="Escolha a publicação" hint="Toque numa miniatura para selecionar." />
             <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
               {myPosts.map((p) => {
                 const active = selectedPostId === p.id
@@ -172,13 +215,13 @@ export function AdsView() {
                     onClick={() => setSelectedPostId(p.id)}
                     className={cn(
                       'relative aspect-square w-24 shrink-0 overflow-hidden rounded-2xl border-2 bg-muted transition',
-                      active ? 'border-primary ring-2 ring-primary/20' : 'border-transparent opacity-80 hover:opacity-100',
+                      active ? 'border-foreground ring-2 ring-foreground/15' : 'border-transparent opacity-75 hover:opacity-100',
                     )}
                   >
                     <PostThumb post={p} />
                     {active && (
-                      <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Check className="size-3.5" strokeWidth={3} />
+                      <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-foreground text-background">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden />
                       </span>
                     )}
                   </button>
@@ -188,9 +231,7 @@ export function AdsView() {
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-bold">
-              <span className="mr-2 font-sans text-sm font-semibold text-muted-foreground">02</span>Orçamento em dólar
-            </h2>
+            <StepTitle step="2" title="Orçamento em dólar" hint="Mais orçamento significa mais dias de destaque e mais alcance." />
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {AD_PACKAGES.map((pkg) => {
                 const info = adPricing(pkg.usd)
@@ -202,26 +243,47 @@ export function AdsView() {
                     aria-pressed={active}
                     onClick={() => setBudgetUsd(String(pkg.usd))}
                     className={cn(
-                      'flex flex-col gap-1 rounded-2xl border-2 p-3.5 text-left transition',
-                      active ? 'border-primary bg-primary/5' : 'border-border hover:border-foreground/30',
+                      'relative flex flex-col items-start gap-1 rounded-2xl border p-4 text-left transition',
+                      active ? 'border-foreground bg-foreground text-background' : 'bg-card hover:border-foreground/40',
                     )}
                   >
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{pkg.label}</span>
+                    <span
+                      className={cn(
+                        'text-[10px] font-bold uppercase tracking-widest',
+                        active ? 'text-background/60' : 'text-muted-foreground',
+                      )}
+                    >
+                      {pkg.label}
+                    </span>
                     <span className="font-display text-2xl font-bold leading-none">{formatUSD(info.usd)}</span>
-                    <span className="text-xs font-semibold text-primary">{formatMT(info.amountMt)}</span>
-                    <span className="text-[11px] leading-snug text-muted-foreground">{pkg.hint}</span>
+                    <span className={cn('text-xs font-semibold', active ? 'text-background/80' : 'text-primary')}>
+                      {formatMT(info.amountMt)}
+                    </span>
+                    <span
+                      className={cn(
+                        'text-[11px] leading-snug',
+                        active ? 'text-background/65' : 'text-muted-foreground',
+                      )}
+                    >
+                      {pkg.hint}
+                    </span>
+                    {active && (
+                      <span className="absolute right-2.5 top-2.5 flex size-4 items-center justify-center rounded-full bg-background text-foreground">
+                        <Check className="size-2.5" strokeWidth={3} aria-hidden />
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
 
-            <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex flex-col gap-5 rounded-2xl border bg-card p-4 sm:p-5">
+              <div className="flex min-w-0 flex-col gap-2">
                 <label htmlFor="ad-budget" className="text-sm font-semibold">
                   Orçamento personalizado (USD)
                 </label>
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-11 w-32 shrink-0 items-center rounded-xl border bg-muted/40 px-3 focus-within:border-primary">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-28 shrink-0 items-center rounded-xl border bg-background px-3 focus-within:border-primary">
                     <span className="text-sm font-bold text-muted-foreground">$</span>
                     <input
                       id="ad-budget"
@@ -244,7 +306,7 @@ export function AdsView() {
                     step={1}
                     value={Math.min(50, clamped)}
                     onChange={(e) => setBudgetUsd(e.target.value)}
-                    className="min-w-0 flex-1 accent-[var(--primary)]"
+                    className="min-w-0 flex-1 accent-[var(--foreground)]"
                   />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
@@ -252,35 +314,33 @@ export function AdsView() {
                 </p>
               </div>
 
-              <dl className="grid min-w-0 shrink-0 grid-cols-3 gap-3 sm:gap-5">
+              <dl className="grid min-w-0 grid-cols-3 gap-3 border-t pt-4">
                 <div>
                   <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <CalendarDays className="size-3.5" /> Duração
+                    <CalendarDays className="size-3.5" aria-hidden /> Duração
                   </dt>
-                  <dd className="font-display text-lg font-bold leading-tight">
+                  <dd className="mt-0.5 font-display text-xl font-bold leading-tight">
                     {pricing.days} {pricing.days === 1 ? 'dia' : 'dias'}
                   </dd>
                 </div>
                 <div>
                   <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Eye className="size-3.5" /> Alcance
+                    <Eye className="size-3.5" aria-hidden /> Alcance
                   </dt>
-                  <dd className="font-display text-lg font-bold leading-tight">~{formatCount(pricing.reach)}</dd>
+                  <dd className="mt-0.5 font-display text-xl font-bold leading-tight">~{formatCount(pricing.reach)}</dd>
                 </div>
                 <div>
                   <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Wallet className="size-3.5" /> Total
+                    <Wallet className="size-3.5" aria-hidden /> Total
                   </dt>
-                  <dd className="font-display text-lg font-bold leading-tight">{formatMT(pricing.amountMt)}</dd>
+                  <dd className="mt-0.5 font-display text-xl font-bold leading-tight">{formatMT(pricing.amountMt)}</dd>
                 </div>
               </dl>
             </div>
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-bold">
-              <span className="mr-2 font-sans text-sm font-semibold text-muted-foreground">03</span>Emblema patrocinado
-            </h2>
+            <StepTitle step="3" title="Emblema patrocinado" hint="É isto que as pessoas veem no topo da publicação." />
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 text-sm font-semibold">
                 Quem patrocina?
@@ -295,7 +355,7 @@ export function AdsView() {
               <label className="flex flex-col gap-1.5 text-sm font-semibold">
                 Localização do anúncio
                 <span className="relative">
-                  <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                   <input
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
@@ -307,32 +367,32 @@ export function AdsView() {
               </label>
             </div>
             <div className="flex flex-col gap-2 rounded-2xl border bg-muted/30 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Pré-visualização do emblema</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Pré-visualização</p>
               <AdEmblem
                 sponsor={sponsor.trim() || profile.username}
                 location={location.trim() || undefined}
                 className="self-start"
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                O emblema aparece no topo da publicação no feed, no explorar, nos reels, no perfil e na página da publicação. As
-                publicações patrocinadas também sobem para o topo do feed.
+                O emblema aparece no topo da publicação no feed, no explorar, nos reels, no perfil e na página da
+                publicação. As publicações patrocinadas também sobem para o topo do feed.
               </p>
             </div>
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="font-display text-lg font-bold">
-              <span className="mr-2 font-sans text-sm font-semibold text-muted-foreground">04</span>Pagamento
-            </h2>
-            <div className="flex flex-col gap-5 rounded-3xl border bg-card p-5">
+            <StepTitle step="4" title="Pagamento" hint="Escolha como pagar e envie o comprovativo quando aplicável." />
+            <div className="flex flex-col gap-5 rounded-3xl border bg-card p-4 sm:p-6">
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 px-4 py-3">
-                <span className="text-sm font-medium text-muted-foreground">Total do anúncio</span>
-                <span className="text-right">
-                  <strong className="block font-display text-xl font-bold leading-none">{formatMT(pricing.amountMt)}</strong>
-                  <span className="text-xs text-muted-foreground">
-                    ≈ {formatUSD(pricing.usd)} · {pricing.days} {pricing.days === 1 ? 'dia' : 'dias'}
-                  </span>
-                </span>
+                <div>
+                  <p className="text-sm font-semibold">Total do anúncio</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatUSD(pricing.usd)} · {pricing.days} {pricing.days === 1 ? 'dia' : 'dias'} de destaque
+                  </p>
+                </div>
+                <strong className="font-display text-2xl font-bold leading-none tabular-nums">
+                  {formatMT(pricing.amountMt)}
+                </strong>
               </div>
               <PaymentPicker
                 amountMt={pricing.amountMt}
@@ -343,19 +403,29 @@ export function AdsView() {
                 phone={phone}
                 onName={setName}
                 onPhone={setPhone}
+                proof={proof}
+                onProof={setProof}
+                purpose="pacote de anúncio"
                 errors={errors}
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="h-12 rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 active:scale-[0.99] disabled:opacity-50"
+                className="h-12 rounded-full bg-foreground text-sm font-bold text-background shadow-lg transition hover:bg-foreground/90 active:scale-[0.99] disabled:opacity-50"
               >
                 {busy
                   ? 'A processar...'
                   : method === 'wallet'
                     ? `Pagar ${formatMT(pricing.amountMt)} com saldo e turbinar`
-                    : `Pagar ${formatMT(pricing.amountMt)} com ${methodLabel} e turbinar`}
+                    : `Enviar comprovativo e turbinar`}
               </button>
+              <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+                Pagamentos por {method === 'wallet' ? 'saldo' : methodLabel} ficam sujeitos a confirmação. Consulte a{' '}
+                <Link href="/reembolsos" className="font-semibold text-primary hover:underline">
+                  política de reembolsos
+                </Link>
+                .
+              </p>
             </div>
           </section>
         </form>
@@ -373,44 +443,60 @@ export function AdsView() {
               const post = myPosts.find((p) => p.id === o.postId)
               const finished = o.status === 'active' && o.expiresAt ? o.expiresAt <= Date.now() : false
               const daysLeft = o.expiresAt ? Math.max(0, Math.ceil((o.expiresAt - Date.now()) / DAY_MS)) : 0
+              const account = o.method !== 'wallet' ? PAYMENT_ACCOUNTS[o.method] : null
               return (
-                <li key={o.id} className="flex items-center gap-3 rounded-2xl border p-3">
-                  {post ? (
-                    <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
-                      <PostThumb post={post} />
-                    </span>
-                  ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted">
-                      <Megaphone className="size-5 text-muted-foreground" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{o.sponsor}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {formatUSD(o.budgetUsd)} · {formatMT(o.amountMt)} · {o.days} {o.days === 1 ? 'dia' : 'dias'}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                      {o.status === 'active'
-                        ? finished
-                          ? 'Destaque terminado'
-                          : `Termina em ${daysLeft} ${daysLeft === 1 ? 'dia' : 'dias'}`
-                        : `${timeAgo(o.createdAt)}${
-                            o.method === 'wallet' ? '' : ` · ${o.method === 'mpesa' ? 'M-Pesa' : 'e-Mola'} ${o.phone ?? ''}`
-                          }`}
-                    </p>
+                <li key={o.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-3.5">
+                  <div className="flex items-center gap-3">
+                    {post ? (
+                      <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+                        <PostThumb post={post} />
+                      </span>
+                    ) : (
+                      <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted">
+                        <Megaphone className="size-5 text-muted-foreground" aria-hidden />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{o.sponsor}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {formatUSD(o.budgetUsd)} · {formatMT(o.amountMt)} · {o.days} {o.days === 1 ? 'dia' : 'dias'}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {o.status === 'active'
+                          ? finished
+                            ? 'Destaque terminado'
+                            : `Termina em ${daysLeft} ${daysLeft === 1 ? 'dia' : 'dias'}`
+                          : o.status === 'pending'
+                            ? `Em análise ${timeAgo(o.createdAt)}${account ? ` · ${account.label} ${o.phone ?? ''}` : ''}`
+                            : `Recusado ${timeAgo(o.processedAt ?? o.createdAt)}`}
+                      </p>
+                    </div>
+                    <OrderPill status={o.status} />
                   </div>
-                  <OrderPill status={o.status} />
+                  {o.status === 'pending' && o.paymentProof && (
+                    <p className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <ReceiptText className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <span className="line-clamp-2 break-words">{o.paymentProof}</span>
+                    </p>
+                  )}
+                  {o.status === 'rejected' && (
+                    <p className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-[11px] leading-relaxed text-destructive">
+                      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <span>{o.rejectionReason || 'Pagamento não confirmado. Pode enviar um novo pedido.'}</span>
+                    </p>
+                  )}
                 </li>
               )
             })}
           </ul>
         )}
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Precisa de ajuda com um anúncio?{' '}
-          <Link href="/suporte" className="font-semibold text-primary hover:underline">
-            Fale com o suporte
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-relaxed text-muted-foreground">
+          <span>Precisa de ajuda com um anúncio?</span>
+          <Link href="/suporte" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+            Fale com o suporte <ArrowRight className="size-3" aria-hidden />
           </Link>
-          .
+          <span className="text-muted-foreground/60">·</span>
+          <span>{orders[0] ? `Último pedido em ${formatDate(orders[0].createdAt)}` : 'Sem pedidos ainda'}</span>
         </p>
       </section>
     </div>

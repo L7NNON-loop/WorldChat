@@ -42,6 +42,108 @@ async function single(sb: SupabaseClient, table: string, column: string, value: 
   return (data as Row | null) ?? null
 }
 
+type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void }
+
+type LikeBatch = {
+  ids: Set<string>
+  waiters: Map<string, Waiter<Record<string, string>>[]>
+  scheduled: boolean
+}
+const likeQueues = new WeakMap<SupabaseClient, LikeBatch>()
+
+/** Collects the like reads of every feed card scheduled in the same tick into one query. */
+function loadPostLikes(sb: SupabaseClient, postId: string): Promise<Record<string, string>> {
+  let queue = likeQueues.get(sb)
+  if (!queue) {
+    queue = { ids: new Set(), waiters: new Map(), scheduled: false }
+    likeQueues.set(sb, queue)
+  }
+  const batch = queue
+  batch.ids.add(postId)
+  return new Promise((resolve, reject) => {
+    const list = batch.waiters.get(postId) ?? []
+    list.push({ resolve, reject })
+    batch.waiters.set(postId, list)
+    if (batch.scheduled) return
+    batch.scheduled = true
+    queueMicrotask(async () => {
+      const ids = [...batch.ids]
+      const waiters = batch.waiters
+      batch.ids = new Set()
+      batch.waiters = new Map()
+      batch.scheduled = false
+      const { data, error } = await sb.from('post_likes').select('post_id, uid, value').in('post_id', ids)
+      if (error) {
+        for (const list of waiters.values()) for (const waiter of list) waiter.reject(error)
+        return
+      }
+      const grouped = new Map<string, Record<string, string>>()
+      for (const row of (data ?? []) as Row[]) {
+        const key = String(row.post_id)
+        const bucket = grouped.get(key) ?? {}
+        bucket[String(row.uid)] = String(row.value)
+        grouped.set(key, bucket)
+      }
+      for (const [id, list] of waiters) {
+        const value = grouped.get(id) ?? {}
+        for (const waiter of list) waiter.resolve(value)
+      }
+    })
+  })
+}
+
+type SaveBatch = {
+  ids: Set<string>
+  waiters: Map<string, Waiter<number | null>[]>
+  scheduled: boolean
+}
+const saveQueues = new WeakMap<SupabaseClient, Map<string, SaveBatch>>()
+
+/** Collects the per-post save checks of one account scheduled in the same tick into one query. */
+function loadPostSave(sb: SupabaseClient, uid: string, postId: string): Promise<number | null> {
+  let byUid = saveQueues.get(sb)
+  if (!byUid) {
+    byUid = new Map()
+    saveQueues.set(sb, byUid)
+  }
+  let batch = byUid.get(uid)
+  if (!batch) {
+    batch = { ids: new Set(), waiters: new Map(), scheduled: false }
+    byUid.set(uid, batch)
+  }
+  const current = batch
+  current.ids.add(postId)
+  return new Promise((resolve, reject) => {
+    const list = current.waiters.get(postId) ?? []
+    list.push({ resolve, reject })
+    current.waiters.set(postId, list)
+    if (current.scheduled) return
+    current.scheduled = true
+    queueMicrotask(async () => {
+      const ids = [...current.ids]
+      const waiters = current.waiters
+      current.ids = new Set()
+      current.waiters = new Map()
+      current.scheduled = false
+      const { data, error } = await sb
+        .from('saves')
+        .select('post_id, created_at')
+        .eq('user_id', uid)
+        .in('post_id', ids)
+      if (error) {
+        for (const list of waiters.values()) for (const waiter of list) waiter.reject(error)
+        return
+      }
+      const saved = new Map<string, number>()
+      for (const row of (data ?? []) as Row[]) saved.set(String(row.post_id), Number(row.created_at))
+      for (const [id, list] of waiters) {
+        const value = saved.get(id) ?? null
+        for (const waiter of list) waiter.resolve(value)
+      }
+    })
+  })
+}
+
 async function signedIdentity(sb: SupabaseClient, check: Row) {
   const sign = async (value: string) => {
     if (!value?.startsWith('identity:')) return value
@@ -123,11 +225,8 @@ export function resolvePath(path: string, constraints?: QueryConstraint[]): Path
       return {
         tables: ['post_likes'],
         load: async (sb) => {
-          const { data, error } = await sb.from('post_likes').select('uid, value').eq('post_id', a)
-          if (error) throw error
-          const out: Record<string, string> = {}
-          for (const row of (data ?? []) as Row[]) out[row.uid] = row.value
-          return out
+          if (!a) return {}
+          return loadPostLikes(sb, a)
         },
       }
     }
@@ -136,11 +235,7 @@ export function resolvePath(path: string, constraints?: QueryConstraint[]): Path
       if (a && b) {
         return {
           tables: ['saves'],
-          load: async (sb) => {
-            const { data, error } = await sb.from('saves').select('created_at').eq('user_id', a).eq('post_id', b).maybeSingle()
-            if (error) throw error
-            return (data as Row | null)?.created_at ?? null
-          },
+          load: async (sb) => loadPostSave(sb, a, b),
         }
       }
       return {

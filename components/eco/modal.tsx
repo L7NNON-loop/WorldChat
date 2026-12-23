@@ -38,7 +38,7 @@ export function Modal({
   if (!open || typeof document === 'undefined') return null
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Fechar" className="absolute inset-0 bg-foreground/50 backdrop-blur-[2px] animate-in fade-in" onClick={onClose} />
+      <button aria-label="Fechar" className="absolute inset-0 bg-foreground/55 animate-in fade-in" onClick={onClose} />
       <div
         className={cn(
           'relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-card text-card-foreground shadow-2xl animate-in duration-300',

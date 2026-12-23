@@ -41,7 +41,7 @@ import { useAuth } from '@/lib/auth-context'
 import { ACCOUNT_TYPES, MEDALS, VERIFY_PRICE_MT, accountTypeOf, formatCount, formatDate, isVerified, postKind, type MedalId } from '@/lib/constants'
 import { groupIdFromLink } from '@/lib/group-link'
 import { useCount, usePosts, useRtdb } from '@/lib/hooks'
-import type { Post, ProfilePhoto, UserProfile } from '@/lib/types'
+import type { AdOrder, Post, ProfilePhoto, UserProfile, VerificationOrder } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, VerifiedBadge } from './avatar'
 import { useComposer } from './app-shell'
@@ -87,10 +87,14 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
   const friendCount = useCount(`friends/${profile.uid}`)
   const { data: saves } = useRtdb<Record<string, number>>(user?.uid === profile.uid ? `saves/${profile.uid}` : null)
   const { data: photoMap } = useRtdb<Record<string, Omit<ProfilePhoto, 'id'>>>(`profilePhotos/${profile.uid}`)
+  const { data: verifyOrders } = useRtdb<Record<string, VerificationOrder>>(user?.uid === profile.uid ? 'verificationOrders' : null)
+  const { data: adOrders } = useRtdb<Record<string, AdOrder>>(user?.uid === profile.uid ? 'adOrders' : null)
   const [tab, setTab] = useState<'posts' | 'reels' | 'saved'>('posts')
   const [viewer, setViewer] = useState<{ kind: ViewerKind } | null>(null)
   const isMe = user?.uid === profile.uid
   const verified = isVerified(profile)
+  const pendingVerification = !verified && Object.values(verifyOrders ?? {}).some((o) => o.uid === profile.uid && o.status === 'pending')
+  const pendingAd = Object.values(adOrders ?? {}).some((o) => o.uid === profile.uid && o.status === 'pending')
   const accountType = accountTypeOf(profile)
   const isPersonal = accountType === 'personal'
   const rel = useRelationship(profile)
@@ -228,6 +232,26 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
             <span className="break-all">{profile.username}</span>
             {verified && <VerifiedBadge className="size-5" />}
           </h1>
+          {isMe && (pendingVerification || pendingAd) && (
+            <div className="flex flex-wrap gap-2">
+              {pendingVerification && (
+                <Link
+                  href="/verificado"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning transition hover:bg-warning/15"
+                >
+                  <Clock className="size-3.5" aria-hidden /> Verificação em análise
+                </Link>
+              )}
+              {pendingAd && (
+                <Link
+                  href="/anuncios"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning transition hover:bg-warning/15"
+                >
+                  <Megaphone className="size-3.5" aria-hidden /> Anúncio em análise
+                </Link>
+              )}
+            </div>
+          )}
           <p className="text-[15px] font-medium leading-snug text-foreground/90">{profile.name}</p>
 
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">

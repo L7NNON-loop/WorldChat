@@ -32,6 +32,7 @@ import { DevCredit } from './dev-credit'
 import { SuspendedScreen } from './identity-check'
 import { Logo, LogoMark, Wordmark } from './logo'
 import { NotificationWatcher } from './notification-watcher'
+import { MaintenanceAlert } from './maintenance-alert'
 import { Onboarding } from './onboarding'
 import { PushSync } from './push-sync'
 import { ThemeQuickToggle } from './theme-toggle'
@@ -193,6 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <ComposerContext.Provider value={openComposer}>
       <NotificationWatcher />
       <PushSync />
+      <MaintenanceAlert />
       <input
         ref={galleryInputRef}
         type="file"
@@ -267,7 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {!immersive && (
-          <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-border/70 bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+          <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-border/70 bg-background px-3 pt-[env(safe-area-inset-top)] md:hidden">
             <Link href="/" aria-label="WorldChat início" className="min-w-0 shrink">
               <span className="flex items-center gap-1.5">
                 <LogoMark className="size-8" />
@@ -333,10 +335,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <div
             className={cn(
-              'mx-auto flex h-16 max-w-sm items-center justify-between gap-1 rounded-full border px-2.5 shadow-[0_16px_40px_-14px_rgba(11,26,26,0.5)] backdrop-blur-xl',
+              'mx-auto flex h-16 max-w-sm items-center justify-between gap-1 rounded-full border px-2.5 shadow-[0_16px_40px_-14px_rgba(11,26,26,0.5)]',
               pathname.startsWith('/reels')
-                ? 'border-background/10 bg-foreground/95 text-background'
-                : 'border-border/80 bg-background/90 text-foreground',
+                ? 'border-background/10 bg-foreground text-background'
+                : 'border-border/80 bg-background text-foreground',
             )}
           >
             <BottomLink href="/" label="Início" active={active('/')} dark={pathname.startsWith('/reels')}>
