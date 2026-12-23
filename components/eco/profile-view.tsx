@@ -42,6 +42,7 @@ import { useAuth } from '@/lib/auth-context'
 import { ACCOUNT_TYPES, MEDALS, VERIFY_PRICE_MT, accountTypeOf, formatCount, formatDate, isVerified, postKind, type MedalId } from '@/lib/constants'
 import { groupIdFromLink } from '@/lib/group-link'
 import { useCount, usePosts, useRtdb } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { AdOrder, Post, ProfilePhoto, UserProfile, VerificationOrder } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, VerifiedBadge } from './avatar'
@@ -92,7 +93,9 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
   const { data: adOrders } = useRtdb<Record<string, AdOrder>>(user?.uid === profile.uid ? 'adOrders' : null)
   const [tab, setTab] = useState<'posts' | 'reels' | 'saved'>('posts')
   const [viewer, setViewer] = useState<{ kind: ViewerKind } | null>(null)
+  const now = usePresenceNow()
   const isMe = user?.uid === profile.uid
+  const online = !isMe && isUserOnline(profile, now)
   const verified = isVerified(profile)
   const pendingVerification = !verified && Object.values(verifyOrders ?? {}).some((o) => o.uid === profile.uid && o.status === 'pending')
   const pendingAd = Object.values(adOrders ?? {}).some((o) => o.uid === profile.uid && o.status === 'pending')
@@ -196,7 +199,7 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
             className="relative shrink-0 rounded-full bg-background p-1 shadow-sm ring-1 ring-border/70 transition active:scale-95"
             aria-label={`Ver fotos de perfil de ${profile.username}`}
           >
-            <Avatar user={profile} size={88} />
+            <Avatar user={profile} size={88} online={online} />
             {avatarPhotos.length > 1 && (
               <span className="absolute bottom-3 right-2 flex items-center gap-1 rounded-full bg-foreground/80 px-2 py-0.5 text-[10px] font-bold text-background backdrop-blur">
                 <Images className="size-3" /> {avatarPhotos.length}
@@ -314,6 +317,15 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
             </div>
           )}
           <p className="text-[15px] font-medium leading-snug text-foreground/90">{profile.name}</p>
+          {!isMe && (
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <span
+                className={cn('size-2 rounded-full', online ? 'bg-online' : 'bg-muted-foreground/40')}
+                aria-hidden
+              />
+              {inactivityLabel(profile, now)}
+            </p>
+          )}
 
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             {profile.category && (

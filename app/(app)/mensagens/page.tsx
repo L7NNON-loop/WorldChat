@@ -16,8 +16,9 @@ import { EmptyState, Modal, Processing } from '@/components/eco/modal'
 import { markChatDelivered, openDM } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { useBlockedUsers } from '@/lib/blocks'
-import { inactivityLabel, timeAgo } from '@/lib/constants'
+import { timeAgo } from '@/lib/constants'
 import { useAllUsers, useRtdb, useUser, useUserChats } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Chat, FriendRequest, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -107,6 +108,7 @@ function Suggestions() {
   const { data: friends } = useRtdb<Record<string, number>>(user ? `friends/${user.uid}` : null)
   const { data: incoming } = useRtdb<Record<string, FriendRequest>>(user ? `friendRequests/${user.uid}` : null)
   const [dismissed, setDismissed] = useState<string[]>([])
+  const now = usePresenceNow()
 
   const suggestions = useMemo(() => {
     const me = user?.uid
@@ -122,9 +124,9 @@ function Suggestions() {
           !friends?.[u.uid] &&
           !incoming?.[u.uid],
       )
-      .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)))
+      .sort((a, b) => Number(isUserOnline(b, now)) - Number(isUserOnline(a, now)))
       .slice(0, 5)
-  }, [users, user?.uid, following, friends, incoming, dismissed, hidden])
+  }, [users, user?.uid, following, friends, incoming, dismissed, hidden, now])
 
   if (suggestions.length === 0) return null
 
@@ -137,12 +139,12 @@ function Suggestions() {
         {suggestions.map((u) => (
           <li key={u.uid} className="flex items-center gap-3 px-4 py-2.5">
             <Link href={`/u/${u.username}`} className="shrink-0">
-              <Avatar user={u} size={48} online={u.online} />
+              <Avatar user={u} size={48} online={isUserOnline(u, now)} />
             </Link>
             <Link href={`/u/${u.username}`} className="min-w-0 flex-1">
               <UserName user={u} className="text-[14px] font-semibold" />
               <p className="truncate text-[12px] text-muted-foreground">{u.name || u.category || 'Sugestão para si'}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{inactivityLabel(u) || 'Novo na WorldChat'}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{inactivityLabel(u, now) || 'Novo na WorldChat'}</p>
             </Link>
             <FollowPill target={u} />
             <button
@@ -170,17 +172,18 @@ export default function MessagesPage() {
   const [groupOpen, setGroupOpen] = useState(false)
   const [searchGroupsOpen, setSearchGroupsOpen] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
+  const now = usePresenceNow()
 
   const onlinePeople = useMemo(
     () =>
       Object.values(users)
-        .filter((u) => u.uid !== user?.uid && !hidden.has(u.uid) && Boolean(u.username) && Boolean(u.online))
+        .filter((u) => u.uid !== user?.uid && !hidden.has(u.uid) && Boolean(u.username) && isUserOnline(u, now))
         .sort((a, b) => (a.username ?? '').localeCompare(b.username ?? '')),
-    [users, user?.uid, hidden],
+    [users, user?.uid, hidden, now],
   )
 
   const isActive = (chat: Chat) =>
-    chat.type === 'dm' && Object.keys(chat.members).some((m) => m !== user?.uid && users[m]?.online)
+    chat.type === 'dm' && Object.keys(chat.members).some((m) => m !== user?.uid && isUserOnline(users[m], now))
   const isUnread = (chat: Chat) => {
     if (!user || !chat.lastSender || chat.lastSender === user.uid || !chat.lastMessage) return false
     const readAt = reads[`chatReads/${chat.id}/${user.uid}`] ?? 0
@@ -424,6 +427,7 @@ function ChatRow({ id, chat, unread }: { id: string; chat: Chat; unread: boolean
   const { data: typing } = useRtdb<Record<string, number>>(`typing/${id}`)
   const { data: recording } = useRtdb<Record<string, number>>(`recording/${id}`)
   const now = Date.now()
+  const pnow = usePresenceNow()
   const typers = Object.entries(typing ?? {}).filter(([u, t]) => u !== user?.uid && Number(t) > now - 7000)
   const recorders = Object.entries(recording ?? {}).filter(([u, t]) => u !== user?.uid && Number(t) > now - 20000)
   const memberCount = Object.keys(chat.members).length
@@ -442,9 +446,9 @@ function ChatRow({ id, chat, unread }: { id: string; chat: Chat; unread: boolean
         ? `${typers.length} a escrever…`
         : 'A escrever…'
       : chat.type === 'dm' && !chat.lastMessage
-        ? otherUser?.online
+        ? isUserOnline(otherUser, pnow)
           ? 'Online agora'
-          : inactivityLabel(otherUser) || 'Diga olá'
+          : inactivityLabel(otherUser, pnow) || 'Diga olá'
         : chat.lastMessage || 'Nova conversa'
   const active = Boolean(typers.length || recorders.length)
 
@@ -457,7 +461,7 @@ function ChatRow({ id, chat, unread }: { id: string; chat: Chat; unread: boolean
         {chat.type === 'group' ? (
           <GroupAvatar chat={chat} size={54} />
         ) : (
-          <Avatar user={otherUser} size={54} online={otherUser?.online} />
+          <Avatar user={otherUser} size={54} online={isUserOnline(otherUser, pnow)} />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -498,6 +502,7 @@ function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void })
   const router = useRouter()
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const now = usePresenceNow()
 
   useEffect(() => {
     if (open) setQ('')
@@ -511,7 +516,7 @@ function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void })
         Boolean(u.username) &&
         (!q || u.username.includes(q.toLowerCase().replace(/^@/, '')) || u.name?.toLowerCase().includes(q.toLowerCase())),
     )
-    .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)))
+    .sort((a, b) => Number(isUserOnline(b, now)) - Number(isUserOnline(a, now)))
 
   async function start(uid: string) {
     if (!user || busy) return
@@ -552,10 +557,10 @@ function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void })
                 disabled={busy === u.uid}
                 className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-muted disabled:opacity-60"
               >
-                <Avatar user={u} size={42} online={u.online} />
+                <Avatar user={u} size={42} online={isUserOnline(u, now)} />
                 <span className="min-w-0 flex-1">
                   <UserName user={u} className="text-sm" />
-                  <span className="block truncate text-[11px] text-muted-foreground">{inactivityLabel(u) || u.name}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{inactivityLabel(u, now) || u.name}</span>
                 </span>
                 <MessageCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               </button>

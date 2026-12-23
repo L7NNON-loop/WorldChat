@@ -21,6 +21,7 @@ import { deleteGroup, leaveGroup, updateGroupInfo } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { GROUP_LINK_HOST, groupInvitePath, groupInviteUrl } from '@/lib/group-link'
 import { useAllUsers, useRtdb } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Chat } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from '../avatar'
@@ -43,6 +44,7 @@ export function GroupInfoView({ chatId }: { chatId: string }) {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
+  const now = usePresenceNow()
 
   useEffect(() => {
     setOrigin(window.location.origin)
@@ -83,7 +85,7 @@ export function GroupInfoView({ chatId }: { chatId: string }) {
   const memberIds = Object.keys(chat.members).sort((a, b) => {
     if (a === chat.createdBy) return -1
     if (b === chat.createdBy) return 1
-    return Number(Boolean(users[b]?.online)) - Number(Boolean(users[a]?.online))
+    return Number(isUserOnline(users[b], now)) - Number(isUserOnline(users[a], now))
   })
   const admin = users[chat.createdBy]
   const inviteUrl = groupInviteUrl(chatId, origin)
@@ -319,7 +321,7 @@ export function GroupInfoView({ chatId }: { chatId: string }) {
         </h3>
         <div className="flex items-center gap-3 rounded-2xl border bg-card p-3">
           <Link href={admin?.username ? `/u/${admin.username}` : '#'} className="shrink-0">
-            <Avatar user={admin} size={46} online={admin?.online} />
+            <Avatar user={admin} size={46} online={isUserOnline(admin, now)} />
           </Link>
           <div className="min-w-0 flex-1">
             {admin?.username ? (
@@ -349,7 +351,7 @@ export function GroupInfoView({ chatId }: { chatId: string }) {
               <li key={uid} className="flex items-center gap-3 px-3.5 py-3">
                 {u?.username ? (
                   <Link href={`/u/${u.username}`} className="shrink-0">
-                    <Avatar user={u} size={42} online={u.online} />
+                    <Avatar user={u} size={42} online={isUserOnline(u, now)} />
                   </Link>
                 ) : (
                   <Avatar user={u} size={42} />
@@ -363,7 +365,7 @@ export function GroupInfoView({ chatId }: { chatId: string }) {
                     <p className="text-sm font-semibold">Membro</p>
                   )}
                   <p className="truncate text-xs text-muted-foreground">
-                    {uid === user.uid ? 'Você' : u?.name || (u?.online ? 'Online agora' : 'Membro do grupo')}
+                    {uid === user.uid ? 'Você' : u?.name || (u ? inactivityLabel(u, now) : 'Membro do grupo')}
                   </p>
                 </div>
                 {memberIsAdmin && (

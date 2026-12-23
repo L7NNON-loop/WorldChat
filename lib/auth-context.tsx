@@ -6,6 +6,7 @@ import { isAdminAccount } from './constants'
 import { supabaseConfigured } from './config'
 import { syncAccountSession } from './accounts'
 import { clearRtdbCache, useRtdb } from './hooks'
+import { PRESENCE_HEARTBEAT_MS, reportOfflineOnUnload, sendPresence } from './presence'
 import { getSupabase } from './supabase/client'
 import type { UserProfile } from './types'
 
@@ -47,34 +48,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : null,
       )
       setSessionChecked(true)
-      if (nextUid) {
-        void supabase
-          .from('profiles')
-          .update({ online: true, last_seen: Date.now() })
-          .eq('id', nextUid)
-          .then(() => undefined, () => undefined)
-      }
+      if (nextUid && document.visibilityState === 'visible') void sendPresence(true)
     }
 
     supabase.auth.getSession().then(({ data }) => apply(data.session ?? null))
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       apply(session ?? null)
     })
-
-    const onLeave = () => {
-      if (!lastUid) return
-      void supabase
-        .from('profiles')
-        .update({ online: false, last_seen: Date.now() })
-        .eq('id', lastUid)
-        .then(() => undefined, () => undefined)
-    }
-    window.addEventListener('pagehide', onLeave)
     return () => {
       subscription.subscription.unsubscribe()
-      window.removeEventListener('pagehide', onLeave)
     }
   }, [])
+
+  const uid = user?.uid ?? null
+  // Keeps last_seen fresh while the app is visible and reports "inactive" as soon as it leaves the foreground.
+  useEffect(() => {
+    if (!uid || !supabaseConfigured) return
+    const onVisibility = () => {
+      void sendPresence(document.visibilityState === 'visible')
+    }
+    const onPageHide = () => reportOfflineOnUnload()
+    const onShow = () => {
+      if (document.visibilityState === 'visible') void sendPresence(true)
+    }
+    const beat = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void sendPresence(true)
+    }, PRESENCE_HEARTBEAT_MS)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      window.clearInterval(beat)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [uid])
 
   // A freshly registered account gets its profile row from the signup trigger; wait briefly for it.
   useEffect(() => {

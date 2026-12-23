@@ -14,6 +14,7 @@ import { joinGroup } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { isGroupId } from '@/lib/group-link'
 import { useRtdb, useUser } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Chat } from '@/lib/types'
 
 export default function GroupInvitePage({ params }: { params: Promise<{ gid: string }> }) {
@@ -167,6 +168,7 @@ function InvitePreview({
   cta: React.ReactNode
   note: string
 }) {
+  const now = usePresenceNow()
   return (
     <div className="flex flex-col">
       <div className="relative flex flex-col items-center gap-3 bg-gradient-to-b from-primary/10 via-primary/[0.04] to-transparent px-6 pb-6 pt-8 text-center">
@@ -192,12 +194,13 @@ function InvitePreview({
 
         {admin?.username && (
           <div className="flex items-center gap-3 rounded-2xl border bg-muted/40 p-3 text-left">
-            <Avatar user={admin} size={42} online={admin.online} />
+            <Avatar user={admin} size={42} online={isUserOnline(admin, now)} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-muted-foreground">
                 <Crown className="size-3" aria-hidden /> Administrador
               </p>
               <UserName user={admin} className="text-sm" />
+              <p className="truncate text-[11px] text-muted-foreground">{inactivityLabel(admin, now)}</p>
             </div>
             <Link href={`/u/${admin.username}`} className="shrink-0 text-xs font-semibold text-primary hover:underline">
               Ver perfil

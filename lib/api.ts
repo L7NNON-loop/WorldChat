@@ -4,6 +4,7 @@ import { getSupabase } from './supabase/client'
 import { clearSavedAccounts } from './accounts'
 import { COMMENT_GIFS } from './gif-library'
 import { clearRtdbCache } from './hooks'
+import { sendPresence } from './presence'
 import { decodeStatsToken } from './stats-share'
 import { requestPush } from './push-client'
 import { WORLDAI_UID } from './worldai'
@@ -269,10 +270,7 @@ export async function sendVerificationEmail() {
 }
 
 export async function logout() {
-  const { data } = await sb().auth.getUser()
-  if (data.user) {
-    await sb().from('profiles').update({ online: false, last_seen: Date.now() }).eq('id', data.user.id).then(() => undefined, () => undefined)
-  }
+  await sendPresence(false).catch(() => undefined)
   await sb().auth.signOut()
   clearSavedAccounts()
   clearRtdbCache()

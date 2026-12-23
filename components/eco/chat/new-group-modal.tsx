@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { ArrowLeft, Camera, Check, Search, Users, X } from 'lucide-react'
 import { createGroup } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { inactivityLabel } from '@/lib/constants'
 import { useAllUsers } from '@/lib/hooks'
+import { inactivityLabel, isUserOnline, usePresenceNow } from '@/lib/presence'
 import { uploadMedia } from '@/lib/upload'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from '../avatar'
@@ -37,6 +37,7 @@ export function NewGroupModal({
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
+  const now = usePresenceNow()
 
   useEffect(() => {
     if (!open) return
@@ -62,8 +63,8 @@ export function NewGroupModal({
     return Object.values(users)
       .filter((u) => u.uid !== user?.uid && Boolean(u.username))
       .filter((u) => !term || u.username.toLowerCase().includes(term) || u.name?.toLowerCase().includes(term))
-      .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || a.username.localeCompare(b.username))
-  }, [users, user?.uid, q])
+      .sort((a, b) => Number(isUserOnline(b, now)) - Number(isUserOnline(a, now)) || a.username.localeCompare(b.username))
+  }, [users, user?.uid, q, now])
 
   const selectedUsers = selected.map((uid) => users[uid]).filter(Boolean)
 
@@ -152,10 +153,10 @@ export function NewGroupModal({
                     className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-muted"
                     aria-pressed={on}
                   >
-                    <Avatar user={u} size={42} online={u.online} />
+                    <Avatar user={u} size={42} online={isUserOnline(u, now)} />
                     <span className="min-w-0 flex-1">
                       <UserName user={u} className="text-sm" />
-                      <span className="block truncate text-[11px] text-muted-foreground">{inactivityLabel(u) || u.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{inactivityLabel(u, now) || u.name}</span>
                     </span>
                     <span
                       className={cn(

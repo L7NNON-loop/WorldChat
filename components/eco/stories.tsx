@@ -10,6 +10,7 @@ import { useBlockedUsers } from '@/lib/blocks'
 import { useBackToClose } from '@/lib/back'
 import { STORY_DURATION_MS, safeMediaFilter, timeAgo } from '@/lib/constants'
 import { useAllUsers, useList, useNow, useRtdb } from '@/lib/hooks'
+import { isUserOnline, usePresenceNow } from '@/lib/presence'
 import type { Story, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
@@ -32,15 +33,16 @@ function StoryCircle({
   mine?: boolean
   onClick: () => void
 }) {
+  const now = usePresenceNow()
   return (
     <button
       type="button"
       onClick={onClick}
       className="group flex w-[74px] shrink-0 flex-col items-center gap-1.5 outline-none"
-      aria-label={mine ? 'Ver a sua história' : `História de ${user.username}${user.online ? ' (ativo agora)' : ''}`}
+      aria-label={mine ? 'Ver a sua história' : `História de ${user.username}${isUserOnline(user, now) ? ' (ativo agora)' : ''}`}
     >
       <span className="rounded-full transition duration-200 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background">
-        <Avatar user={user} size={60} ring seen={seen} online={user.online} />
+        <Avatar user={user} size={60} ring seen={seen} online={isUserOnline(user, now)} />
       </span>
       <span
         className={cn(
@@ -61,6 +63,7 @@ export function StoriesBar() {
   const { data: following } = useRtdb<Record<string, number>>(user ? `following/${user.uid}` : null)
   const { hidden } = useBlockedUsers(user?.uid)
   const now = useNow()
+  const pnow = usePresenceNow()
   const openComposer = useComposer()
   const [seen, setSeen] = useState<Record<string, boolean>>({})
   const [openIndex, setOpenIndex] = useState<number | null>(null)
@@ -77,9 +80,9 @@ export function StoriesBar() {
       .filter(([uid]) => users[uid]?.username && !hidden.has(uid))
       .map(([uid, stories]) => ({ user: users[uid], stories: stories.sort((a, b) => a.createdAt - b.createdAt) }))
     const weight = (g: Group) =>
-      g.user.uid === user?.uid ? 0 : g.user.online ? 1 : following?.[g.user.uid] ? 2 : 3
+      g.user.uid === user?.uid ? 0 : isUserOnline(g.user, pnow) ? 1 : following?.[g.user.uid] ? 2 : 3
     return out.sort((a, b) => weight(a) - weight(b) || b.stories.at(-1)!.createdAt - a.stories.at(-1)!.createdAt)
-  }, [list, users, now, following, user?.uid, hidden])
+  }, [list, users, now, pnow, following, user?.uid, hidden])
 
   const isSeen = (g: Group) => g.stories.every((s) => seen[s.id])
   const mine = groups.find((g) => g.user.uid === user?.uid)
