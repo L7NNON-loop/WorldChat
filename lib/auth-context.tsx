@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js'
 import { isAdminAccount } from './constants'
 import { supabaseConfigured } from './config'
 import { syncAccountSession } from './accounts'
+import { ensureDeviceTrust } from './device-trust'
 import { clearRtdbCache, useRtdb } from './hooks'
 import { PRESENCE_HEARTBEAT_MS, reportOfflineOnUnload, sendPresence } from './presence'
 import { getSupabase } from './supabase/client'
@@ -36,7 +37,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const apply = (session: Session | null) => {
       const sessionUser = (session?.user as SessionUser | undefined) ?? null
-      if (session) syncAccountSession(session)
+      if (session) {
+        syncAccountSession(session)
+        void ensureDeviceTrust(session.user.id)
+      }
       const nextUid = sessionUser?.id ?? null
       if (lastUid !== nextUid) {
         if (lastUid !== null) clearRtdbCache()

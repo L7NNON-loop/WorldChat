@@ -16,6 +16,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  serverExternalPackages: ['nodemailer'],
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

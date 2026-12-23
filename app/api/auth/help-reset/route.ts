@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { allowRequest, clientIp } from '@/lib/server/rate-limit'
 import { createPasswordClient, resolveEmail } from '@/lib/server/auth-helpers'
 import { createHelpResetToken } from '@/lib/server/help-reset-token'
-import { sendResetEmailViaProvider } from '@/lib/server/reset-email'
+import { hasResetEmailProvider, sendResetEmailViaProvider } from '@/lib/server/reset-email'
 import { sendPushToUid } from '@/lib/server/push-send'
 import { siteOriginFromRequest } from '@/lib/server/site-url'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
   // 1) Own mail provider first: the link uses a token hash on our own /redefinir page,
   // so it never depends on Supabase's dashboard redirect allowlist.
-  if ((process.env.RESEND_API_KEY ?? '').trim()) {
+  if (hasResetEmailProvider()) {
     try {
       const { data } = await admin.auth.admin.generateLink({ type: 'recovery', email })
       const hashed = data?.properties?.hashed_token ?? ''

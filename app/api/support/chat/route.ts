@@ -70,7 +70,7 @@ Rede social moçambicana para partilhar publicações (fotos, vídeos, textos), 
 - Suporte humano: ${SUPPORT_EMAIL} ou ${SUPPORT_PHONE}. Pedidos podem ser abertos em Suporte → Pedidos.
 
 ## Passos úteis
-- Recuperar palavra-passe: Iniciar sessão → "Precisa de ajuda?" → escrever o email ou @utilizador → escolher a nova palavra-passe → abrir a notificação WorldChat num dispositivo onde a conta está ligada e tocar em "Aprovar" (expira em 15 minutos). Alternativa: "Esqueceu-se da palavra-passe?" → abrir o link do email → definir nova palavra-passe em /redefinir.
+- Recuperar palavra-passe: Iniciar sessão → "Não está a conseguir entrar? Quer ajuda?" → escrever o email ou @utilizador → escolher a nova palavra-passe → "Mudar palavra-passe". Num dispositivo onde a conta está ou já esteve ligada, a mudança é imediata, sem email nem código; noutro dispositivo é preciso confirmar por email ou pela notificação WorldChat num dispositivo ligado. Com sessão iniciada: Definições → Segurança → Palavra-passe → Alterar → definir a nova palavra-passe diretamente.
 - Código de acesso rápido (2FA): Definições → Segurança → Código de acesso rápido → Configurar → ler o QR com Google Authenticator, Authy ou Microsoft Authenticator → confirmar o código de 6 dígitos.
 - Instalar no iPhone: abrir no Safari → botão Partilhar → Adicionar ao Ecrã Principal. Abrir a app pelo ícone e ativar Definições → Notificações (iOS 16.4+).
 - Notificações no Android/Chrome: Definições → Notificações → ativar o interruptor e permitir notificações no navegador.

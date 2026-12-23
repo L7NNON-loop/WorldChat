@@ -2,10 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, MailCheck, ShieldCheck, Smartphone } from 'lucide-react'
+import { CheckCircle2, Eye, EyeOff, KeyRound, LifeBuoy, Lock, Mail, MailCheck, ShieldCheck, Smartphone } from 'lucide-react'
+import { loginWithIdentifier } from '@/lib/api'
+import { deviceTrustTokens } from '@/lib/device-trust'
 import { Modal, Spinner } from './modal'
 
-type Step = 'email' | 'password' | 'sent'
+type Step = 'email' | 'password' | 'sent' | 'done'
 
 const input =
   'h-12 w-full rounded-xl border bg-muted/50 px-4 text-[15px] outline-none transition placeholder:text-muted-foreground focus:border-primary focus:bg-background'
@@ -28,6 +30,7 @@ export function LoginHelp({
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [doneSignedIn, setDoneSignedIn] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -38,6 +41,7 @@ export function LoginHelp({
       setError('')
       setShow(false)
       setChannel('email')
+      setDoneSignedIn(false)
     }
   }, [open, initialIdentifier])
 
@@ -48,6 +52,21 @@ export function LoginHelp({
     setStep('password')
   }
 
+  async function sendConfirmation() {
+    const res = await fetch('/api/auth/help-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: identifier.trim(), password }),
+    })
+    const data = (await res.json().catch(() => ({}))) as { email?: string; channel?: 'email' | 'push'; message?: string }
+    if (!res.ok) throw new Error(data.message || 'Não foi possível enviar a confirmação. Tente novamente.')
+    setMaskedEmail(data.email || identifier.trim())
+    setChannel(data.channel === 'push' ? 'push' : 'email')
+    setPassword('')
+    setConfirm('')
+    setStep('sent')
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
@@ -56,20 +75,37 @@ export function LoginHelp({
     setBusy(true)
     setError('')
     try {
-      const res = await fetch('/api/auth/help-reset', {
+      // A device where this account is or was signed in changes the password right away.
+      const directRes = await fetch('/api/auth/help-reset/direct', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: identifier.trim(), password }),
+        body: JSON.stringify({ identifier: identifier.trim(), password, deviceTokens: deviceTrustTokens() }),
       })
-      const data = (await res.json().catch(() => ({}))) as { email?: string; channel?: 'email' | 'push'; message?: string }
-      if (!res.ok) throw new Error(data.message || 'Não foi possível enviar a confirmação. Tente novamente.')
-      setMaskedEmail(data.email || identifier.trim())
-      setChannel(data.channel === 'push' ? 'push' : 'email')
-      setPassword('')
-      setConfirm('')
-      setStep('sent')
+      const direct = (await directRes.json().catch(() => ({}))) as { ok?: boolean; code?: string; message?: string }
+
+      if (directRes.ok && direct.ok) {
+        let signedIn = false
+        try {
+          await loginWithIdentifier(identifier.trim(), password)
+          signedIn = true
+        } catch {
+          /* the password is already active; the person can sign in manually */
+        }
+        setPassword('')
+        setConfirm('')
+        setDoneSignedIn(signedIn)
+        setStep('done')
+        return
+      }
+
+      if (direct.code !== 'auth/no-trusted-device') {
+        throw new Error(direct.message || 'Não foi possível mudar a palavra-passe. Tente novamente.')
+      }
+
+      // Other devices confirm by email, or by a tap on the account's own signed-in device.
+      await sendConfirmation()
     } catch (err) {
-      setError((err as Error)?.message || 'Não foi possível enviar a confirmação. Tente novamente.')
+      setError((err as Error)?.message || 'Não foi possível mudar a palavra-passe. Tente novamente.')
     } finally {
       setBusy(false)
     }
@@ -87,8 +123,8 @@ export function LoginHelp({
               <div className="min-w-0">
                 <p className="text-sm font-bold leading-snug">Não está a conseguir entrar?</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  Escreva o email da conta, escolha uma nova palavra-passe e confirme pelo email. Funciona em qualquer
-                  dispositivo — não precisa do telemóvel antigo.
+                  Escreva o email ou @utilizador da conta e escolha uma nova palavra-passe. Se a conta já esteve ligada
+                  neste dispositivo, a mudança é imediata — sem email nem código.
                 </p>
               </div>
             </div>
@@ -129,9 +165,8 @@ export function LoginHelp({
                 <ShieldCheck className="size-5" aria-hidden />
               </span>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Conta: <strong className="break-all text-foreground">{identifier}</strong>. Escolha a nova palavra-passe e
-                confirme pelo email da conta. Ao abrir a ligação, a palavra-passe fica ativa e a sessão inicia-se nesse
-                dispositivo.
+                Conta: <strong className="break-all text-foreground">{identifier}</strong>. Se esta conta já esteve ligada
+                neste dispositivo, a nova palavra-passe fica ativa logo ao confirmar.
               </p>
             </div>
 
@@ -181,8 +216,9 @@ export function LoginHelp({
 
             <p className="flex items-start gap-2 rounded-xl bg-muted/60 p-3 text-[11.5px] leading-relaxed text-muted-foreground">
               <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-              Vamos enviar uma ligação de confirmação para o email da conta. Pode abri-la neste ou noutro dispositivo. A
-              ligação expira em pouco tempo.
+              Num dispositivo onde a conta está ou já esteve ligada, a palavra-passe muda na hora e a sessão inicia-se
+              aqui — sem email nem código. Noutro dispositivo, confirmamos por email ou pela notificação WorldChat num
+              dispositivo ligado.
             </p>
 
             {error && (
@@ -197,7 +233,7 @@ export function LoginHelp({
                 disabled={busy}
                 className="flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-primary-foreground transition hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60"
               >
-                {busy ? <Spinner className="size-4" /> : 'Guardar e enviar confirmação'}
+                {busy ? <Spinner className="size-4" /> : 'Mudar palavra-passe'}
               </button>
               <button
                 type="button"
@@ -212,6 +248,33 @@ export function LoginHelp({
               </button>
             </div>
           </form>
+        )}
+
+        {step === 'done' && (
+          <div className="flex flex-col items-center gap-3 py-2 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <CheckCircle2 className="size-7" aria-hidden />
+            </span>
+            <h3 className="font-display text-lg font-bold leading-tight">Palavra-passe alterada</h3>
+            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+              {doneSignedIn ? (
+                <>
+                  A nova palavra-passe já está ativa e a sessão ficou iniciada neste dispositivo. A abrir a WorldChat...
+                </>
+              ) : (
+                <>A nova palavra-passe já está ativa. Entre com ela para continuar.</>
+              )}
+            </p>
+            {!doneSignedIn && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-1 flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground transition hover:bg-primary/90"
+              >
+                Voltar a iniciar sessão
+              </button>
+            )}
+          </div>
         )}
 
         {step === 'sent' && (
