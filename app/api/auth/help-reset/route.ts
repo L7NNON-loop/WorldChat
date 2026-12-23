@@ -90,19 +90,11 @@ export async function POST(request: Request) {
   const origin = siteOriginFromRequest(request)
   const redirectTo = `${origin}/redefinir`
 
-  // 1) Supabase's built-in recovery email: opens /redefinir with a short-lived session on any device.
-  try {
-    const supabase = createPasswordClient()
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
-    if (!error) return NextResponse.json({ ok: true, channel: 'email', email: maskEmail(email) })
-  } catch {
-    /* try the next channel */
-  }
-
-  // 2) Own mail provider, when configured.
+  // 1) Own mail provider first: the link uses a token hash on our own /redefinir page,
+  // so it never depends on Supabase's dashboard redirect allowlist.
   if ((process.env.RESEND_API_KEY ?? '').trim()) {
     try {
-      const { data } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } })
+      const { data } = await admin.auth.admin.generateLink({ type: 'recovery', email })
       const hashed = data?.properties?.hashed_token ?? ''
       const link = `${origin}/redefinir?token_hash=${encodeURIComponent(hashed)}&type=recovery`
       if (hashed && (await sendResetEmailViaProvider(email, link))) {
@@ -111,6 +103,15 @@ export async function POST(request: Request) {
     } catch {
       /* try the next channel */
     }
+  }
+
+  // 2) Supabase's built-in recovery email, as a fallback when no mail provider is set.
+  try {
+    const supabase = createPasswordClient()
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+    if (!error) return NextResponse.json({ ok: true, channel: 'email', email: maskEmail(email) })
+  } catch {
+    /* try the next channel */
   }
 
   // 3) Last resort: alert the account's own devices with the approval link.

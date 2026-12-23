@@ -6,6 +6,7 @@ import { limitToLast } from '@/lib/query'
 import { ChevronLeft, ChevronRight, Music2, Plus, Volume2, VolumeX, X } from 'lucide-react'
 import { markStoryViewed } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
+import { useBlockedUsers } from '@/lib/blocks'
 import { useBackToClose } from '@/lib/back'
 import { STORY_DURATION_MS, safeMediaFilter, timeAgo } from '@/lib/constants'
 import { useAllUsers, useList, useNow, useRtdb } from '@/lib/hooks'
@@ -58,6 +59,7 @@ export function StoriesBar() {
   const { users } = useAllUsers()
   const { list } = useList<Story>('stories', [limitToLast(150)])
   const { data: following } = useRtdb<Record<string, number>>(user ? `following/${user.uid}` : null)
+  const { hidden } = useBlockedUsers(user?.uid)
   const now = useNow()
   const openComposer = useComposer()
   const [seen, setSeen] = useState<Record<string, boolean>>({})
@@ -72,12 +74,12 @@ export function StoriesBar() {
     const by: Record<string, Story[]> = {}
     for (const s of active) (by[s.uid] ??= []).push(s)
     const out = Object.entries(by)
-      .filter(([uid]) => users[uid]?.username)
+      .filter(([uid]) => users[uid]?.username && !hidden.has(uid))
       .map(([uid, stories]) => ({ user: users[uid], stories: stories.sort((a, b) => a.createdAt - b.createdAt) }))
     const weight = (g: Group) =>
       g.user.uid === user?.uid ? 0 : g.user.online ? 1 : following?.[g.user.uid] ? 2 : 3
     return out.sort((a, b) => weight(a) - weight(b) || b.stories.at(-1)!.createdAt - a.stories.at(-1)!.createdAt)
-  }, [list, users, now, following, user?.uid])
+  }, [list, users, now, following, user?.uid, hidden])
 
   const isSeen = (g: Group) => g.stories.every((s) => seen[s.id])
   const mine = groups.find((g) => g.user.uid === user?.uid)

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Camera, Eye, Images, Megaphone, Play, Wallet, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import { useBlockedUsers } from '@/lib/blocks'
 import { ELIGIBLE_VIEWS, POST_REWARD_MT, WATCH_REWARD_MT, activeAd, formatCount, postKind, totalViews } from '@/lib/constants'
 import { useAllUsers, usePosts, useRtdb } from '@/lib/hooks'
 import type { Announcement, Post, UserProfile } from '@/lib/types'
@@ -181,6 +182,7 @@ export function Feed() {
   const { users } = useAllUsers()
   const { data: following } = useRtdb<Record<string, number>>(user ? `following/${user.uid}` : null)
   const { data: announcement } = useRtdb<Announcement>('settings/announcement')
+  const { hidden } = useBlockedUsers(user?.uid)
   const openComposer = useComposer()
   const [dismissed, setDismissed] = useState<string[]>([])
   const [hideAnnouncement, setHideAnnouncement] = useState(false)
@@ -225,6 +227,7 @@ export function Feed() {
           Boolean(u.username) &&
           !topAuthors.has(u.uid) &&
           !following?.[u.uid] &&
+          !hidden.has(u.uid) &&
           !dismissed.includes(u.uid),
       )
       .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || (a.username ?? '').localeCompare(b.username ?? ''))
@@ -267,7 +270,7 @@ export function Feed() {
       out.push({ kind: 'suggestions', users: withoutPosts })
     }
     return out
-  }, [ranked, users, user?.uid, following, dismissed])
+  }, [ranked, users, user?.uid, following, dismissed, hidden])
 
   return (
     <div className="mx-auto flex max-w-5xl justify-center gap-14 md:px-6 md:pt-6">

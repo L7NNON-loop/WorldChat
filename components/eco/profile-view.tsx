@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import {
   Award,
   BadgeCheck,
+  Ban,
   Bookmark,
   Briefcase,
   Camera,
@@ -36,7 +37,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { openDM } from '@/lib/api'
+import { openDM, toggleBlock } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { ACCOUNT_TYPES, MEDALS, VERIFY_PRICE_MT, accountTypeOf, formatCount, formatDate, isVerified, postKind, type MedalId } from '@/lib/constants'
 import { groupIdFromLink } from '@/lib/group-link'
@@ -98,6 +99,12 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
   const accountType = accountTypeOf(profile)
   const isPersonal = accountType === 'personal'
   const rel = useRelationship(profile)
+  const [blockBusy, setBlockBusy] = useState(false)
+  const { data: iBlocked } = useRtdb<number>(user && !isMe ? `blocks/${user.uid}/${profile.uid}` : null)
+  const { data: blockedMe } = useRtdb<number>(user && !isMe ? `blocks/${profile.uid}/${user.uid}` : null)
+  const blocked = Boolean(iBlocked)
+  const blockedByOther = Boolean(blockedMe)
+  const hiddenByBlock = blocked || blockedByOther
 
   const avatarPhotos = useMemo(
     () => buildPhotos('avatar', photoMap, profile.avatar, profile.avatarUpdatedAt ?? profile.createdAt),
@@ -115,8 +122,25 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
 
   async function message() {
     if (!user) return
-    const id = await openDM(user.uid, profile.uid)
-    router.push(`/mensagens/${id}`)
+    try {
+      const id = await openDM(user.uid, profile.uid)
+      router.push(`/mensagens/${id}`)
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Não foi possível abrir a conversa.')
+    }
+  }
+
+  async function toggleBlockProfile() {
+    if (!user || isMe || blockBusy) return
+    setBlockBusy(true)
+    try {
+      await toggleBlock(user.uid, profile.uid, !blocked)
+      toast.success(blocked ? `@${profile.username} foi desbloqueado.` : `@${profile.username} foi bloqueado.`)
+    } catch {
+      toast.error('Não foi possível atualizar o bloqueio.')
+    } finally {
+      setBlockBusy(false)
+    }
   }
 
   const actionLabel = isPersonal
@@ -203,26 +227,63 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
               </>
             ) : (
               <>
+                {!hiddenByBlock && (
+                  <button
+                    onClick={rel.toggle}
+                    disabled={rel.busy}
+                    className={cn(
+                      'flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition disabled:opacity-60',
+                      actionSolid ? 'bg-foreground text-background hover:bg-foreground/90' : 'bg-muted hover:bg-muted/70',
+                    )}
+                  >
+                    <ActionIcon className="size-3.5" /> {actionLabel}
+                  </button>
+                )}
+                {!hiddenByBlock && (
+                  <button
+                    onClick={message}
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold transition hover:bg-muted/70"
+                  >
+                    <MessageCircle className="size-3.5" /> Mensagem
+                  </button>
+                )}
                 <button
-                  onClick={rel.toggle}
-                  disabled={rel.busy}
+                  type="button"
+                  onClick={toggleBlockProfile}
+                  disabled={blockBusy}
+                  aria-pressed={blocked}
                   className={cn(
                     'flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition disabled:opacity-60',
-                    actionSolid ? 'bg-foreground text-background hover:bg-foreground/90' : 'bg-muted hover:bg-muted/70',
+                    blocked
+                      ? 'bg-destructive/10 text-destructive hover:bg-destructive/15'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                   )}
                 >
-                  <ActionIcon className="size-3.5" /> {actionLabel}
-                </button>
-                <button
-                  onClick={message}
-                  className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-4 text-[13px] font-semibold transition hover:bg-muted/70"
-                >
-                  <MessageCircle className="size-3.5" /> Mensagem
+                  <Ban className="size-3.5" /> {blocked ? 'Desbloquear' : 'Bloquear'}
                 </button>
               </>
             )}
           </div>
         </div>
+
+        {!isMe && hiddenByBlock && (
+          <div
+            role="status"
+            className="mt-3 flex items-start gap-3 rounded-2xl border border-destructive/25 bg-destructive/[0.05] p-3.5"
+          >
+            <Ban className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                {blocked ? `Bloqueou @${profile.username}` : `@${profile.username} bloqueou-o`}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {blocked
+                  ? 'As publicações e mensagens desta conta ficam ocultas até a desbloquear.'
+                  : 'Não pode ver as publicações nem enviar mensagens a esta conta.'}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="mt-4 flex flex-col gap-2">
           <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -450,8 +511,22 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
       {shown.length === 0 ? (
         <EmptyState
           icon={<Camera className="size-8" strokeWidth={1.5} />}
-          title={tab === 'saved' ? 'Nada guardado' : 'Ainda sem publicações'}
-          text={tab === 'saved' ? undefined : 'Fotos, vídeos e textos que publicar aparecem aqui.'}
+          title={
+            !isMe && hiddenByBlock && tab !== 'saved'
+              ? 'Publicações indisponíveis'
+              : tab === 'saved'
+                ? 'Nada guardado'
+                : 'Ainda sem publicações'
+          }
+          text={
+            !isMe && hiddenByBlock && tab !== 'saved'
+              ? blocked
+                ? 'Desbloqueie esta conta para voltar a ver as publicações.'
+                : 'Não pode ver as publicações desta conta.'
+              : tab === 'saved'
+                ? undefined
+                : 'Fotos, vídeos e textos que publicar aparecem aqui.'
+          }
           action={
             isMe && tab !== 'saved' ? (
               <button onClick={() => openComposer('post')} className="rounded-full bg-foreground px-5 py-2.5 text-sm font-semibold text-background transition hover:bg-foreground/90">

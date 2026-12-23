@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import {
@@ -20,10 +20,12 @@ import {
   User,
   Users,
 } from 'lucide-react'
+import { AccountSwitcher } from '@/components/eco/account-switcher'
 import { Avatar } from '@/components/eco/avatar'
 import { DevCredit } from '@/components/eco/dev-credit'
 import { Modal, Spinner } from '@/components/eco/modal'
 import { NotificationToggle } from '@/components/eco/notifications-toggle'
+import { BlockedAccountsSettings } from '@/components/eco/privacy-settings'
 import { QuickAccessCode } from '@/components/eco/quick-access-code'
 import { DesignSettings, ThemeSettings } from '@/components/eco/theme-toggle'
 import { useInstallPrompt } from '@/components/eco/pwa-register'
@@ -58,6 +60,24 @@ export default function SettingsPage() {
   const [verifying, setVerifying] = useState(false)
   const avatarRef = useRef<HTMLInputElement>(null)
   const coverRef = useRef<HTMLInputElement>(null)
+  const activeUid = profile?.uid
+
+  useEffect(() => {
+    if (!profile) return
+    setForm({
+      name: profile.name ?? '',
+      username: profile.username ?? '',
+      bio: profile.bio ?? '',
+      link1: profile.links?.[0] ?? '',
+      link2: profile.links?.[1] ?? '',
+      country: profile.country ?? 'Moçambique',
+      city: profile.city ?? '',
+      category: profile.category ?? '',
+      private: profile.private ?? false,
+    })
+    setSecurityOpen(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUid])
 
   if (!user || !profile) return null
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
@@ -162,6 +182,8 @@ export default function SettingsPage() {
         </p>
       </header>
 
+      <AccountSwitcher />
+
       <section className="overflow-hidden rounded-3xl border">
         <button onClick={() => coverRef.current?.click()} className="relative block h-28 w-full bg-muted" aria-label="Alterar capa">
           {profile.cover ? (
@@ -259,6 +281,8 @@ export default function SettingsPage() {
           })}
         </div>
       </section>
+
+      <BlockedAccountsSettings />
 
       <section className="flex flex-col gap-3">
         <div>

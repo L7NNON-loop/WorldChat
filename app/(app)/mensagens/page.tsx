@@ -15,6 +15,7 @@ import { GroupAvatar } from '@/components/eco/group-invite'
 import { EmptyState, Modal, Processing } from '@/components/eco/modal'
 import { markChatDelivered, openDM } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
+import { useBlockedUsers } from '@/lib/blocks'
 import { inactivityLabel, timeAgo } from '@/lib/constants'
 import { useAllUsers, useRtdb, useUser, useUserChats } from '@/lib/hooks'
 import type { Chat, FriendRequest, UserProfile } from '@/lib/types'
@@ -35,8 +36,8 @@ function NotesRow({ people }: { people: UserProfile[] }) {
     try {
       const id = await openDM(user.uid, uid)
       router.push(`/mensagens/${id}`)
-    } catch {
-      toast.error('Não foi possível abrir a conversa.')
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Não foi possível abrir a conversa.')
     } finally {
       setBusy(null)
     }
@@ -101,6 +102,7 @@ function NotesRow({ people }: { people: UserProfile[] }) {
 function Suggestions() {
   const { user } = useAuth()
   const { users } = useAllUsers()
+  const { hidden } = useBlockedUsers(user?.uid)
   const { data: following } = useRtdb<Record<string, number>>(user ? `following/${user.uid}` : null)
   const { data: friends } = useRtdb<Record<string, number>>(user ? `friends/${user.uid}` : null)
   const { data: incoming } = useRtdb<Record<string, FriendRequest>>(user ? `friendRequests/${user.uid}` : null)
@@ -114,6 +116,7 @@ function Suggestions() {
         (u) =>
           u.uid !== me &&
           Boolean(u.username) &&
+          !hidden.has(u.uid) &&
           !dismissed.includes(u.uid) &&
           !following?.[u.uid] &&
           !friends?.[u.uid] &&
@@ -121,7 +124,7 @@ function Suggestions() {
       )
       .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)))
       .slice(0, 5)
-  }, [users, user?.uid, following, friends, incoming, dismissed])
+  }, [users, user?.uid, following, friends, incoming, dismissed, hidden])
 
   if (suggestions.length === 0) return null
 
@@ -161,6 +164,7 @@ export default function MessagesPage() {
   const { user, profile } = useAuth()
   const router = useRouter()
   const { users } = useAllUsers()
+  const { hidden } = useBlockedUsers(user?.uid)
   const { entries, reads, loading } = useUserChats(user?.uid)
   const [newOpen, setNewOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
@@ -170,9 +174,9 @@ export default function MessagesPage() {
   const onlinePeople = useMemo(
     () =>
       Object.values(users)
-        .filter((u) => u.uid !== user?.uid && Boolean(u.username) && Boolean(u.online))
+        .filter((u) => u.uid !== user?.uid && !hidden.has(u.uid) && Boolean(u.username) && Boolean(u.online))
         .sort((a, b) => (a.username ?? '').localeCompare(b.username ?? '')),
-    [users, user?.uid],
+    [users, user?.uid, hidden],
   )
 
   const isActive = (chat: Chat) =>
@@ -490,6 +494,7 @@ function ChatRow({ id, chat, unread }: { id: string; chat: Chat; unread: boolean
 function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth()
   const { users } = useAllUsers()
+  const { hidden } = useBlockedUsers(user?.uid)
   const router = useRouter()
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -499,7 +504,13 @@ function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void })
   }, [open])
 
   const list = Object.values(users)
-    .filter((u) => u.uid !== user?.uid && Boolean(u.username) && (!q || u.username.includes(q.toLowerCase().replace(/^@/, '')) || u.name?.toLowerCase().includes(q.toLowerCase())))
+    .filter(
+      (u) =>
+        u.uid !== user?.uid &&
+        !hidden.has(u.uid) &&
+        Boolean(u.username) &&
+        (!q || u.username.includes(q.toLowerCase().replace(/^@/, '')) || u.name?.toLowerCase().includes(q.toLowerCase())),
+    )
     .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)))
 
   async function start(uid: string) {
@@ -509,8 +520,8 @@ function NewChatModal({ open, onClose }: { open: boolean; onClose: () => void })
       const id = await openDM(user.uid, uid)
       onClose()
       router.push(`/mensagens/${id}`)
-    } catch {
-      toast.error('Não foi possível abrir a conversa.')
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Não foi possível abrir a conversa.')
     } finally {
       setBusy(null)
     }

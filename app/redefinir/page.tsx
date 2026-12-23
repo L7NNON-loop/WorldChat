@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Link2, Lock, MailCheck, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Link2, Lock, MailCheck, Send, ShieldCheck } from 'lucide-react'
 import { Logo } from '@/components/eco/logo'
 import { Spinner } from '@/components/eco/modal'
 import { supabaseConfigured } from '@/lib/config'
@@ -33,8 +33,17 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [applied, setApplied] = useState(false)
+  const [resendValue, setResendValue] = useState('')
+  const [resending, setResending] = useState(false)
+  const [resendSentTo, setResendSentTo] = useState('')
+  const [resendError, setResendError] = useState('')
 
   useEffect(() => {
+    try {
+      setResendValue(sessionStorage.getItem('wc-reset-identifier') ?? '')
+    } catch {
+      /* storage can be unavailable in private mode */
+    }
     if (!supabaseConfigured) {
       setError('O serviço de contas não está configurado neste momento.')
       setPhase('link')
@@ -151,6 +160,35 @@ export default function ResetPasswordPage() {
     }
   }, [])
 
+  async function resendLink(e: FormEvent) {
+    e.preventDefault()
+    if (resending) return
+    const identifier = resendValue.trim()
+    if (!identifier) return setResendError('Escreva o seu email ou nome de utilizador.')
+    setResending(true)
+    setResendError('')
+    try {
+      const res = await fetch('/api/auth/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { email?: string; message?: string }
+      if (!res.ok) throw new Error(data.message || 'Não foi possível enviar um novo link.')
+      try {
+        sessionStorage.setItem('wc-reset-identifier', identifier)
+      } catch {
+        /* ignore */
+      }
+      setResendSentTo(data.email || identifier)
+      setError('')
+    } catch (err) {
+      setResendError((err as Error)?.message || 'Não foi possível enviar um novo link.')
+    } finally {
+      setResending(false)
+    }
+  }
+
   async function savePassword(e: FormEvent) {
     e.preventDefault()
     if (busy) return
@@ -199,13 +237,42 @@ export default function ResetPasswordPage() {
                 {error ||
                   'Para definir uma nova palavra-passe, abra a ligação de recuperação que enviámos para o seu email. A ligação funciona uma única vez e expira em pouco tempo.'}
               </p>
-              <Link
-                href="/entrar"
-                className="mx-auto mt-2 flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-semibold text-background transition hover:bg-foreground/90"
-              >
-                Pedir novo link
+              {resendSentTo && (
+                <p role="status" className="rounded-2xl bg-primary/10 px-3.5 py-3 text-xs font-medium leading-relaxed text-primary">
+                  Enviámos um novo link de recuperação para <strong className="break-all">{resendSentTo}</strong>. Abra o email
+                  e toque na ligação para continuar.
+                </p>
+              )}
+              <form onSubmit={resendLink} className="mt-1 flex flex-col gap-2 text-left">
+                <label className="text-xs font-semibold" htmlFor="resend-identifier">
+                  Email ou nome de utilizador
+                </label>
+                <input
+                  id="resend-identifier"
+                  className="h-11 w-full rounded-xl border bg-muted/50 px-3.5 text-sm outline-none transition placeholder:text-muted-foreground focus:border-foreground focus:bg-background"
+                  placeholder="o.seu@email.com"
+                  value={resendValue}
+                  onChange={(e) => setResendValue(e.target.value)}
+                  autoComplete="username"
+                />
+                {resendError && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {resendError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={resending}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-60"
+                >
+                  {resending ? <Spinner className="size-4" /> : <Send className="size-4" aria-hidden />}
+                  {resendSentTo ? 'Enviar novamente' : 'Enviar novo link'}
+                </button>
+              </form>
+              <Link href="/entrar" className="text-xs font-semibold text-primary hover:underline">
+                Voltar ao início de sessão
               </Link>
-              <Link href="/" className="text-xs font-semibold text-primary hover:underline">
+              <Link href="/" className="text-xs font-semibold text-muted-foreground hover:underline">
                 Voltar ao início
               </Link>
             </div>

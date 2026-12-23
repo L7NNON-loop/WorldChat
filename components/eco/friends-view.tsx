@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Check, MessageCircle, Search, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { acceptFriendRequest, declineFriendRequest, openDM, removeFriend } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
+import { useBlockedUsers } from '@/lib/blocks'
 import { ACCOUNT_TYPES, accountTypeOf, inactivityLabel } from '@/lib/constants'
 import { useAllUsers, useRtdb } from '@/lib/hooks'
 import type { FriendRequest, UserProfile } from '@/lib/types'
@@ -21,6 +22,7 @@ export function FriendsView() {
   const { user, profile } = useAuth()
   const router = useRouter()
   const { users, loading } = useAllUsers()
+  const { hidden } = useBlockedUsers(user?.uid)
   const { data: friends } = useRtdb<Record<string, number>>(user ? `friends/${user.uid}` : null)
   const { data: incoming } = useRtdb<Record<string, FriendRequest>>(user ? `friendRequests/${user.uid}` : null)
   const { data: allRequests } = useRtdb<Record<string, Record<string, FriendRequest>>>('friendRequests')
@@ -49,14 +51,14 @@ export function FriendsView() {
     if (!me) return []
     return Object.values(users)
       .filter((u) => {
-        if (u.uid === me || !u.username) return false
+        if (u.uid === me || !u.username || hidden.has(u.uid)) return false
         if (friends?.[u.uid] || incoming?.[u.uid] || allRequests?.[u.uid]?.[me]) return false
         if (!isPersonal && following?.[u.uid]) return false
         return true
       })
       .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || Number(Boolean(b.category)) - Number(Boolean(a.category)))
       .slice(0, 24)
-  }, [users, me, friends, incoming, allRequests, following, isPersonal])
+  }, [users, me, friends, incoming, allRequests, following, isPersonal, hidden])
 
   const term = q.trim().toLowerCase()
   const matches = (u?: UserProfile | null) =>
@@ -80,8 +82,12 @@ export function FriendsView() {
 
   async function message(uid: string) {
     if (!me) return
-    const id = await openDM(me, uid)
-    router.push(`/mensagens/${id}`)
+    try {
+      const id = await openDM(me, uid)
+      router.push(`/mensagens/${id}`)
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Não foi possível abrir a conversa.')
+    }
   }
 
   async function accept(fromUid: string) {

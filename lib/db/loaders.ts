@@ -42,6 +42,20 @@ async function single(sb: SupabaseClient, table: string, column: string, value: 
   return (data as Row | null) ?? null
 }
 
+/** Accounts connected to the signed-in user by a block in either direction. */
+async function hiddenBlockIds(sb: SupabaseClient): Promise<Set<string>> {
+  const { data: session } = await sb.auth.getSession()
+  const uid = session.session?.user.id
+  if (!uid) return new Set()
+  const { data } = await sb.from('blocks').select('blocker, blocked').or(`blocker.eq.${uid},blocked.eq.${uid}`)
+  const hidden = new Set<string>()
+  for (const row of (data ?? []) as { blocker?: string | null; blocked?: string | null }[]) {
+    const other: string | null | undefined = row.blocker === uid ? row.blocked : row.blocker
+    if (other && other !== uid) hidden.add(other)
+  }
+  return hidden
+}
+
 type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void }
 
 type LikeBatch = {
@@ -200,23 +214,27 @@ export function resolvePath(path: string, constraints?: QueryConstraint[]): Path
     case 'posts': {
       if (a) {
         return {
-          tables: ['posts'],
+          tables: ['posts', 'blocks'],
           load: async (sb) => {
             const row = await single(sb, 'posts', 'id', a)
-            return row ? postFromRow(row) : null
+            if (!row) return null
+            const hidden = await hiddenBlockIds(sb)
+            return hidden.has(String(row.uid)) ? null : postFromRow(row)
           },
         }
       }
       return {
-        tables: ['posts'],
+        tables: ['posts', 'blocks'],
         load: async (sb) => {
+          const hidden = await hiddenBlockIds(sb)
           const { data, error } = await sb
             .from('posts')
             .select('*')
             .order('created_at', { ascending: false })
             .limit(limit || 120)
           if (error) throw error
-          return byId(data as Row[], postFromRow)
+          const visible = ((data ?? []) as Row[]).filter((row) => !hidden.has(String(row.uid)))
+          return byId(visible, postFromRow)
         },
       }
     }
@@ -352,17 +370,47 @@ export function resolvePath(path: string, constraints?: QueryConstraint[]): Path
       }
     }
 
+    case 'blockedByMe': {
+      return {
+        tables: ['blocks'],
+        load: async (sb) => {
+          if (!a) return {}
+          const { data, error } = await sb.from('blocks').select('blocked, created_at').eq('blocker', a)
+          if (error) throw error
+          const out: Record<string, number> = {}
+          for (const row of (data ?? []) as Row[]) out[String(row.blocked)] = Number(row.created_at)
+          return out
+        },
+      }
+    }
+
+    case 'blockedByOther': {
+      return {
+        tables: ['blocks'],
+        load: async (sb) => {
+          if (!a) return {}
+          const { data, error } = await sb.from('blocks').select('blocker, created_at').eq('blocked', a)
+          if (error) throw error
+          const out: Record<string, number> = {}
+          for (const row of (data ?? []) as Row[]) out[String(row.blocker)] = Number(row.created_at)
+          return out
+        },
+      }
+    }
+
     case 'stories': {
       return {
-        tables: ['stories'],
+        tables: ['stories', 'blocks'],
         load: async (sb) => {
+          const hidden = await hiddenBlockIds(sb)
           const { data, error } = await sb
             .from('stories')
             .select('*')
             .order('created_at', { ascending: false })
             .limit(limit || 150)
           if (error) throw error
-          return byId(data as Row[], storyFromRow)
+          const visible = ((data ?? []) as Row[]).filter((row) => !hidden.has(String(row.uid)))
+          return byId(visible, storyFromRow)
         },
       }
     }

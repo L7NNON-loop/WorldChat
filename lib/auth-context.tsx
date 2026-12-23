@@ -1,8 +1,10 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { isAdminAccount } from './constants'
 import { supabaseConfigured } from './config'
+import { syncAccountSession } from './accounts'
 import { clearRtdbCache, useRtdb } from './hooks'
 import { getSupabase } from './supabase/client'
 import type { UserProfile } from './types'
@@ -31,7 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = getSupabase()
     let lastUid: string | null = null
 
-    const apply = (sessionUser: SessionUser | null) => {
+    const apply = (session: Session | null) => {
+      const sessionUser = (session?.user as SessionUser | undefined) ?? null
+      if (session) syncAccountSession(session)
       const nextUid = sessionUser?.id ?? null
       if (lastUid !== nextUid) {
         if (lastUid !== null) clearRtdbCache()
@@ -52,9 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    supabase.auth.getSession().then(({ data }) => apply((data.session?.user as SessionUser | undefined) ?? null))
+    supabase.auth.getSession().then(({ data }) => apply(data.session ?? null))
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      apply((session?.user as SessionUser | undefined) ?? null)
+      apply(session ?? null)
     })
 
     const onLeave = () => {

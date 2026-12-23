@@ -1,6 +1,7 @@
 'use client'
 
 import { getSupabase } from './supabase/client'
+import { clearSavedAccounts } from './accounts'
 import { COMMENT_GIFS } from './gif-library'
 import { clearRtdbCache } from './hooks'
 import { decodeStatsToken } from './stats-share'
@@ -186,17 +187,36 @@ export const login = async (email: string, password: string) => {
   return data
 }
 
+const RESET_IDENTIFIER_KEY = 'wc-reset-identifier'
+
+export function rememberResetIdentifier(identifier: string) {
+  try {
+    sessionStorage.setItem(RESET_IDENTIFIER_KEY, identifier.trim())
+  } catch {
+    /* storage can be unavailable in private mode */
+  }
+}
+
+export function lastResetIdentifier() {
+  try {
+    return sessionStorage.getItem(RESET_IDENTIFIER_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export async function resetPassword(identifier: string) {
+  rememberResetIdentifier(identifier)
   const data = await postJson<{ email: string; channel?: 'email' | 'push' }>('/api/auth/reset', { identifier: identifier.trim() })
   return { email: data.email, channel: data.channel ?? 'email' }
 }
 
-/** Recovery links always open the deployed site, never a localhost dev redirect. */
-const recoveryRedirect = () => `${window.location.origin}/redefinir`
-
+/**
+ * Recovery links are created and delivered on the server so they always point at the
+ * canonical site URL instead of Supabase falling back to its dashboard Site URL.
+ */
 export async function sendPasswordChangeEmail(email: string) {
-  const { error } = await sb().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: recoveryRedirect() })
-  raise(authFailure(error))
+  await resetPassword(email.trim().toLowerCase())
 }
 
 /** Signs in with the 6-digit code from the authenticator app instead of the password. */
@@ -254,6 +274,7 @@ export async function logout() {
     await sb().from('profiles').update({ online: false, last_seen: Date.now() }).eq('id', data.user.id).then(() => undefined, () => undefined)
   }
   await sb().auth.signOut()
+  clearSavedAccounts()
   clearRtdbCache()
 }
 
@@ -368,6 +389,7 @@ export const togglePhotoSave = async (uid: string, photoId: string, saved: boole
 
 export async function toggleFollow(me: string, target: string, following: boolean) {
   if (me === target) return
+  if (!following && (await blockRelation(me, target))) throw new Error('Não é possível seguir este contacto.')
   if (following) {
     const { error } = await sb().from('follows').delete().eq('follower', me).eq('following', target)
     raise(error)
@@ -381,6 +403,7 @@ export async function toggleFollow(me: string, target: string, following: boolea
 /* ---------------- Friends (personal accounts) ---------------- */
 
 export const sendFriendRequest = async (me: string, target: string) => {
+  if (await blockRelation(me, target)) throw new Error('Não é possível enviar pedido a este contacto.')
   // A pending request already exists when the primary key repeats; sending again is a no-op.
   const { error } = await sb().from('friend_requests').insert({ from_id: me, to_id: target, created_at: Date.now() })
   if (error && error.code !== '23505') raise(error)
@@ -408,12 +431,29 @@ export const removeFriend = async (_me: string, other: string) => {
 
 /* ---------------- Safety: blocks and reports ---------------- */
 
-export const toggleBlock = async (me: string, target: string, blocked: boolean) => {
-  const query = blocked
-    ? sb().from('blocks').delete().eq('blocker', me).eq('blocked', target)
-    : sb().from('blocks').insert({ blocker: me, blocked: target, created_at: Date.now() })
-  const { error } = await query
+export const toggleBlock = async (me: string, target: string, block: boolean) => {
+  if (!me || !target || me === target) return
+  if (block) {
+    const { error } = await sb().from('blocks').insert({ blocker: me, blocked: target, created_at: Date.now() })
+    if (error && error.code !== '23505') raise(error)
+    return
+  }
+  const { error } = await sb().from('blocks').delete().eq('blocker', me).eq('blocked', target)
   raise(error)
+}
+
+/** 'me' when I blocked the other account, 'them' when they blocked me, null when neither. */
+export async function blockRelation(me: string, other: string): Promise<'me' | 'them' | null> {
+  if (!me || !other || me === other) return null
+  const { data, error } = await sb()
+    .from('blocks')
+    .select('blocker, blocked')
+    .or(`and(blocker.eq.${me},blocked.eq.${other}),and(blocker.eq.${other},blocked.eq.${me})`)
+  if (error) return null
+  const rows = (data ?? []) as { blocker: string; blocked: string }[]
+  if (rows.some((row) => row.blocker === me)) return 'me'
+  if (rows.some((row) => row.blocker === other)) return 'them'
+  return null
 }
 
 export async function createReport(input: {
@@ -595,6 +635,9 @@ export async function addComment(postId: string, uid: string, text: string, opts
   if (!clean && !gif) return
   const id = newId()
   const { data: post } = await sb().from('posts').select('uid').eq('id', postId).maybeSingle()
+  if (post?.uid && post.uid !== uid && (await blockRelation(uid, String(post.uid)))) {
+    throw new Error('Não pode comentar nesta publicação.')
+  }
 
   let replyToUid: string | undefined
   if (opts?.replyTo) {
@@ -730,6 +773,9 @@ export const dmId = (a: string, b: string) => (a < b ? `dm_${a}_${b}` : `dm_${b}
 
 export async function openDM(me: string, other: string) {
   if (me === other) return dmId(me, other)
+  const relation = await blockRelation(me, other)
+  if (relation === 'me') throw new Error('Desbloqueie este contacto para enviar mensagens.')
+  if (relation === 'them') throw new Error('Não pode enviar mensagens a este contacto.')
   const { data, error } = await sb().rpc('open_dm', { p_other: other })
   raise(error)
   return (data as string) || dmId(me, other)
@@ -849,6 +895,10 @@ export async function sendMessage(chatId: string, uid: string, input: string | M
     : undefined
   const preview = messagePreview({ ...data, kind, text, poll })
   const { data: chatRow } = await sb().from('chats').select('type, name').eq('id', chatId).maybeSingle()
+  if ((chatRow as { type?: string } | null)?.type !== 'group') {
+    const target = members.find((m) => Boolean(m) && m !== uid)
+    if (target && (await blockRelation(uid, target))) throw new Error('Não pode enviar mensagens a este contacto.')
+  }
   const { error } = await sb().from('messages').insert({
     id,
     chat_id: chatId,
