@@ -1,9 +1,10 @@
 services:
   - type: web
-    name: ecochat
+    name: worldchat
     runtime: node
     plan: free
-    region: frankfurt
+    # Virginia keeps the server close to the Supabase project (us-east-1).
+    region: virginia
     autoDeploy: true
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm exec next start -p $PORT
@@ -11,21 +12,31 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.16.0
-      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+      # Public (browser) settings — same values used by the connected Supabase project.
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://empvkezejihqvtbrnved.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVtcHZrZXplamlocXZ0YnJudmVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NzM3MTgsImV4cCI6MjExMzU0OTcxOH0.cv-l_7XpBlSKBz6oZnUxzRTx9AlvQHptLlyOrW1-KeU
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_kKP_TCUe5qSx1BFkInAIUg_shgHbWxR
+      # Server-only settings — paste them in the Render dashboard when the Blueprint asks.
+      - key: SUPABASE_URL
+        value: https://empvkezejihqvtbrnved.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: API_GEMINI_KEY
+        sync: false
+      - key: API_GEMINI_KEY_2
         sync: false
       - key: privateKey
         sync: false
-      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-        value: slayer-bot-pro-v2.firebaseapp.com
-      - key: NEXT_PUBLIC_FIREBASE_DATABASE_URL
-        value: https://slayer-bot-pro-v2-default-rtdb.firebaseio.com
-      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-        value: slayer-bot-pro-v2
-      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-        value: slayer-bot-pro-v2.appspot.com
-      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-        value: "432320404402"
-      - key: NEXT_PUBLIC_FIREBASE_APP_ID
-        value: "1:432320404402:web:63bda5bf449d732a22a2ab"
-      - key: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
-        value: G-9RT2B4YGC4
+      # Public origin for push icons/links and password-reset emails.
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://worldchat.onrender.com
+      # Optional: email recovery through Resend.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESET_EMAIL_FROM
+        sync: false

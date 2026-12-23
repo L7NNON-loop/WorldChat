@@ -98,7 +98,7 @@ export function NotificationWatcher() {
       if (document.visibilityState === 'hidden') {
         // Server Web Push can reach this device only when a subscription really exists;
         // otherwise keep the alert local so nothing is silently dropped in the background.
-        if (await hasPushSubscription()) return
+        if (await hasPushSubscription(uid)) return
         if (alertsActive()) {
           await showSystemNotification(input)
           return

@@ -190,10 +190,13 @@ export function verificationOrderFromRow(r: Row): VerificationOrder {
     amountMt: Number(r.amount_mt ?? 0),
     ...(r.name ? { name: r.name } : {}),
     ...(r.phone ? { phone: r.phone } : {}),
+    ...(r.payment_proof ? { paymentProof: r.payment_proof } : {}),
+    ...(r.rejection_reason ? { rejectionReason: r.rejection_reason } : {}),
     status: r.status ?? 'pending',
     createdAt: Number(r.created_at ?? 0),
     ...(num(r.started_at) !== undefined ? { startedAt: num(r.started_at) } : {}),
     ...(num(r.expires_at) !== undefined ? { expiresAt: num(r.expires_at) } : {}),
+    ...(num(r.processed_at) !== undefined ? { processedAt: num(r.processed_at) } : {}),
   }
 }
 
@@ -210,10 +213,13 @@ export function adOrderFromRow(r: Row): AdOrder {
     method: r.method ?? 'wallet',
     ...(r.name ? { name: r.name } : {}),
     ...(r.phone ? { phone: r.phone } : {}),
+    ...(r.payment_proof ? { paymentProof: r.payment_proof } : {}),
+    ...(r.rejection_reason ? { rejectionReason: r.rejection_reason } : {}),
     status: r.status ?? 'pending',
     createdAt: Number(r.created_at ?? 0),
     ...(num(r.started_at) !== undefined ? { startedAt: num(r.started_at) } : {}),
     ...(num(r.expires_at) !== undefined ? { expiresAt: num(r.expires_at) } : {}),
+    ...(num(r.processed_at) !== undefined ? { processedAt: num(r.processed_at) } : {}),
   }
 }
 

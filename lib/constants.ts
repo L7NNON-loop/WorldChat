@@ -32,6 +32,15 @@ export const MIN_WITHDRAW_MT = 30
 export const STORY_DURATION_MS = 30_000
 export const STORY_TTL_MS = 24 * 60 * 60 * 1000
 
+export const PAYMENT_ACCOUNTS = {
+  mpesa: { label: 'M-Pesa', number: '853984699', holder: 'ARMANDO' },
+  emola: { label: 'e-Mola', number: '867983175', holder: 'QUINO ALFREDO' },
+} as const
+
+export const MIN_PAYMENT_PROOF_LENGTH = 50
+export const PAYMENT_PROOF_WARNING =
+  'A adulteração da mensagem de confirmação pode resultar em advertência ao perfil, perda de ganhos e fim da monetização. Não adultere a mensagem.'
+
 export const USD_TO_MT = 64
 export const MIN_AD_USD = 1
 export const MAX_AD_USD = 200

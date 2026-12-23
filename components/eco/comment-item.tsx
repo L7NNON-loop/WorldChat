@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { CornerDownRight, Heart, Reply, Trash2 } from 'lucide-react'
@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context'
 import { timeAgo } from '@/lib/constants'
 import { decodeStatsToken } from '@/lib/stats-share'
 import { useRtdb, useUser } from '@/lib/hooks'
+import { isWorldAiUid } from '@/lib/worldai'
 import type { Comment, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
@@ -47,19 +48,33 @@ export function MentionText({ text }: { text: string }) {
 function CommentLike({ postId, commentId, authorUid }: { postId: string; commentId: string; authorUid: string }) {
   const { user } = useAuth()
   const { data: likes } = useRtdb<Record<string, number>>(`commentLikes/${postId}/${commentId}`)
-  const mine = Boolean(user && likes?.[user.uid])
-  const count = Object.keys(likes ?? {}).length
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<boolean | null>(null)
+  const serverLiked = Boolean(user && likes?.[user.uid])
+  const baseCount = Object.keys(likes ?? {}).length
+
+  useEffect(() => {
+    if (pending === null) return
+    if (serverLiked === pending) setPending(null)
+  }, [pending, serverLiked])
+
+  useEffect(() => {
+    if (pending === null) return
+    const timer = setTimeout(() => setPending(null), 6000)
+    return () => clearTimeout(timer)
+  }, [pending])
+
+  const mine = pending ?? serverLiked
+  const count = Math.max(0, baseCount + (pending === null ? 0 : pending === serverLiked ? 0 : pending ? 1 : -1))
 
   async function toggle() {
-    if (!user || busy) return
-    setBusy(true)
+    if (!user || pending !== null) return
+    const next = !serverLiked
+    setPending(next)
     try {
-      await toggleCommentLike(postId, commentId, user.uid, mine, authorUid)
+      await toggleCommentLike(postId, commentId, user.uid, serverLiked, authorUid)
     } catch {
-      toast.error('Sem ligação. Tente novamente.')
-    } finally {
-      setBusy(false)
+      setPending(null)
+      toast.error('Não foi possível registar o gosto. Verifique a ligação e tente novamente.')
     }
   }
 
@@ -67,7 +82,7 @@ function CommentLike({ postId, commentId, authorUid }: { postId: string; comment
     <button
       type="button"
       onClick={toggle}
-      disabled={busy}
+      disabled={pending !== null}
       aria-pressed={mine}
       aria-label={mine ? 'Retirar gosto do comentário' : 'Gostar do comentário'}
       className={cn(
@@ -112,7 +127,12 @@ export function CommentRow({
             <Link href={href} className="min-w-0">
               <UserName user={author} className="text-[13px]" />
             </Link>
-            {!parentAuthor && <FollowPill target={author} />}
+            {isWorldAiUid(comment.uid) && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-primary">
+                IA
+              </span>
+            )}
+            {!parentAuthor && !isWorldAiUid(comment.uid) && <FollowPill target={author} />}
             <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{timeAgo(comment.createdAt)}</span>
             {canDelete && (
               <button

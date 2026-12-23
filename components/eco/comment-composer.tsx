@@ -6,9 +6,12 @@ import { ImagePlay, X } from 'lucide-react'
 import { addComment } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { QUICK_EMOJIS, QUICK_EMOJI_CHARS, appleEmojiUrl } from '@/lib/constants'
+import { getSupabase } from '@/lib/supabase/client'
 import type { Comment, UserProfile } from '@/lib/types'
+import { WORLDAI_NAME, mentionsWorldAi } from '@/lib/worldai'
 import { cn } from '@/lib/utils'
-import { Avatar } from './avatar'
+import { AssistantMark } from './assistant-icon'
+import { Avatar, VerifiedBadge } from './avatar'
 import { GifPicker } from './gif-picker'
 
 export type CommentReplyTarget = { comment: Comment; author: UserProfile | null } | null
@@ -30,6 +33,7 @@ export function CommentComposer({
   const [gif, setGif] = useState<string | null>(null)
   const [gifsOpen, setGifsOpen] = useState(false)
   const [sending, setSending] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = `comment-${postId}${compact ? '-sheet' : '-detail'}`
 
@@ -39,12 +43,41 @@ export function CommentComposer({
 
   const canSend = Boolean(text.trim() || gif) && !sending
 
+  function insertWorldAiMention() {
+    setText((t) => `${t}${t && !/\s$/.test(t) ? ' ' : ''}@${WORLDAI_NAME} `)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  async function requestWorldAiReply(commentId: string, question: string) {
+    setAiBusy(true)
+    try {
+      const { data } = await getSupabase().auth.getSession()
+      const token = data.session?.access_token ?? null
+      const res = await fetch('/api/assistant/comment-mention', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ postId, commentId, text: question }),
+      })
+      const payload = (await res.json().catch(() => ({}))) as { message?: string }
+      if (!res.ok) toast.error(payload.message || 'A WorldAI não conseguiu responder agora.')
+    } catch {
+      toast.error('A WorldAI não conseguiu responder agora. Verifique a ligação.')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
   async function submit(e?: FormEvent) {
     e?.preventDefault()
     if (!user || !canSend) return
     setSending(true)
+    const clean = text.trim()
+    const asksWorldAi = mentionsWorldAi(clean)
     try {
-      await addComment(postId, user.uid, text, {
+      const commentId = await addComment(postId, user.uid, text, {
         ...(replyTo ? { replyTo: replyTo.comment.id } : {}),
         ...(gif ? { gif } : {}),
       })
@@ -52,8 +85,9 @@ export function CommentComposer({
       setGif(null)
       setGifsOpen(false)
       onCancelReply()
+      if (asksWorldAi && commentId) void requestWorldAiReply(commentId, clean)
     } catch {
-      toast.error('Sem ligação. Tente novamente.')
+      toast.error('Não foi possível publicar o comentário. Tente novamente.')
     } finally {
       setSending(false)
     }
@@ -78,6 +112,16 @@ export function CommentComposer({
         </div>
         <button
           type="button"
+          onClick={insertWorldAiMention}
+          className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/[0.06] px-2 text-[11px] font-bold text-foreground transition hover:border-primary/60 active:scale-95"
+          aria-label={`Mencionar ${WORLDAI_NAME} neste comentário`}
+        >
+          <AssistantMark className="size-4 rounded-full" iconClassName="size-2.5" />
+          {WORLDAI_NAME}
+          <VerifiedBadge className="size-3" />
+        </button>
+        <button
+          type="button"
           onClick={() => setGifsOpen((o) => !o)}
           aria-expanded={gifsOpen}
           className={cn(
@@ -90,6 +134,17 @@ export function CommentComposer({
           <ImagePlay className="size-3.5" aria-hidden /> GIF
         </button>
       </div>
+
+      {aiBusy && (
+        <p
+          className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          <AssistantMark className="size-4 rounded-full" iconClassName="size-2.5" />
+          {WORLDAI_NAME} está a escrever…
+        </p>
+      )}
 
       {gifsOpen && (
         <GifPicker

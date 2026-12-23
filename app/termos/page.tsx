@@ -29,6 +29,18 @@ export default function TermsPage() {
           <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
         </section>
       ))}
+      <section className="flex flex-col gap-2">
+        <h2 className="font-display text-lg font-semibold">{SECTIONS.length + 1}. Pagamentos e reembolsos</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          As compras de verificação e de anúncios por M-Pesa ou e-Mola só são ativadas depois de a equipa confirmar a
+          mensagem de transferência. A adulteração de comprovativos pode resultar em advertência, perda de ganhos e fim da
+          monetização. Consulte a{' '}
+          <Link href="/reembolsos" className="font-semibold text-primary hover:underline">
+            Política de Reembolsos
+          </Link>
+          .
+        </p>
+      </section>
       <DevCredit className="border-t pt-6" />
     </main>
   )

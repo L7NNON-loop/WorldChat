@@ -3,7 +3,7 @@ import type { OrderStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const MAP: Record<OrderStatus, { label: string; icon: typeof Clock; cls: string }> = {
-  pending: { label: 'Pendente', icon: Clock, cls: 'bg-warning/15 text-warning' },
+  pending: { label: 'Em análise', icon: Clock, cls: 'bg-warning/15 text-warning' },
   active: { label: 'Ativo', icon: CheckCircle2, cls: 'bg-primary/10 text-primary' },
   rejected: { label: 'Recusado', icon: XCircle, cls: 'bg-destructive/10 text-destructive' },
 }

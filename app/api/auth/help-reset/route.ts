@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server'
 import { allowRequest, clientIp } from '@/lib/server/rate-limit'
-import { resolveEmail } from '@/lib/server/auth-helpers'
+import { createPasswordClient, resolveEmail } from '@/lib/server/auth-helpers'
 import { createHelpResetToken } from '@/lib/server/help-reset-token'
+import { sendResetEmailViaProvider } from '@/lib/server/reset-email'
 import { sendPushToUid } from '@/lib/server/push-send'
+import { siteOriginFromRequest } from '@/lib/server/site-url'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const runtime = 'nodejs'
 
 const cooldowns = new Map<string, number>()
 const COOLDOWN_MS = 45_000
+const REQUEST_TTL_MS = 16 * 60 * 1000
 
 function maskEmail(email: string) {
   const [name, domain] = email.split('@')
@@ -17,6 +20,10 @@ function maskEmail(email: string) {
   return `${visible}${'•'.repeat(Math.max(2, name.length - visible.length))}@${domain}`
 }
 
+/**
+ * Stores the password chosen in the sign-in help chat and emails a confirmation link.
+ * Opening that link on any device applies the password and starts the session there.
+ */
 export async function POST(request: Request) {
   if (!allowRequest(`helpreset:${clientIp(request)}`, 5, 10 * 60 * 1000)) {
     return NextResponse.json(
@@ -54,28 +61,24 @@ export async function POST(request: Request) {
   const now = Date.now()
   if (now - (cooldowns.get(uid) ?? 0) < COOLDOWN_MS) {
     return NextResponse.json(
-      { code: 'auth/reset-cooldown', message: 'Já enviámos um pedido há pouco. Verifique as notificações do seu dispositivo.' },
+      { code: 'auth/reset-cooldown', message: 'Já enviámos um pedido há pouco. Verifique o seu email ou aguarde um minuto.' },
       { status: 429 },
     )
   }
 
   const admin = createAdminClient()
-  const { data: devices } = await admin.from('push_subscriptions').select('id').eq('uid', uid).limit(1)
-  if (!devices?.length) {
-    return NextResponse.json(
-      {
-        code: 'auth/no-approval-device',
-        message:
-          'Esta conta não tem nenhum dispositivo com notificações ativas, por isso não conseguimos confirmar o pedido com segurança. Entre com a palavra-passe atual ou contacte o suporte.',
-      },
-      { status: 409 },
-    )
-  }
-
   let token = ''
   try {
     token = (await createHelpResetToken(uid, password)).token
   } catch {
+    return NextResponse.json({ code: 'auth/unknown', message: 'Não foi possível preparar o pedido agora.' }, { status: 500 })
+  }
+
+  const { error: storeError } = await admin.from('password_reset_requests').upsert(
+    { user_id: uid, sealed_token: token, created_at: now, expires_at: now + REQUEST_TTL_MS },
+    { onConflict: 'user_id' },
+  )
+  if (storeError) {
     return NextResponse.json({ code: 'auth/unknown', message: 'Não foi possível preparar o pedido agora.' }, { status: 500 })
   }
 
@@ -84,26 +87,55 @@ export async function POST(request: Request) {
     for (const [key, at] of cooldowns) if (now - at > COOLDOWN_MS) cooldowns.delete(key)
   }
 
+  const origin = siteOriginFromRequest(request)
+  const redirectTo = `${origin}/redefinir`
+
+  // 1) Supabase's built-in recovery email: opens /redefinir with a short-lived session on any device.
+  try {
+    const supabase = createPasswordClient()
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+    if (!error) return NextResponse.json({ ok: true, channel: 'email', email: maskEmail(email) })
+  } catch {
+    /* try the next channel */
+  }
+
+  // 2) Own mail provider, when configured.
+  if ((process.env.RESEND_API_KEY ?? '').trim()) {
+    try {
+      const { data } = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } })
+      const hashed = data?.properties?.hashed_token ?? ''
+      const link = `${origin}/redefinir?token_hash=${encodeURIComponent(hashed)}&type=recovery`
+      if (hashed && (await sendResetEmailViaProvider(email, link))) {
+        return NextResponse.json({ ok: true, channel: 'email', email: maskEmail(email) })
+      }
+    } catch {
+      /* try the next channel */
+    }
+  }
+
+  // 3) Last resort: alert the account's own devices with the approval link.
   try {
     const sent = await sendPushToUid(uid, {
       kind: 'system',
-      title: 'WorldChat · Aprovar nova palavra-passe',
+      title: 'WorldChat · Nova palavra-passe',
       body: 'Toque para confirmar a nova palavra-passe pedida no ecrã de início de sessão.',
       url: `/redefinir/aprovar?t=${encodeURIComponent(token)}`,
       tag: `help-reset-${uid}`,
     })
     if (sent.sent > 0) {
-      return NextResponse.json({ ok: true, channel: 'push', email: maskEmail(email), devices: sent.sent })
+      return NextResponse.json({ ok: true, channel: 'push', email: maskEmail(email) })
     }
   } catch {
     /* reported below */
   }
 
+  await admin.from('password_reset_requests').delete().eq('user_id', uid)
   cooldowns.delete(uid)
   return NextResponse.json(
     {
       code: 'auth/approval-unavailable',
-      message: 'Não foi possível contactar os seus dispositivos agora. Tente novamente dentro de alguns minutos.',
+      message:
+        'Não foi possível enviar a confirmação agora. Tente novamente dentro de alguns minutos ou use «Enviar link por email».',
     },
     { status: 502 },
   )

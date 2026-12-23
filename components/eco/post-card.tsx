@@ -90,17 +90,47 @@ export function usePostSocial(post: Post) {
   const { user } = useAuth()
   const { data: likes } = useRtdb<Record<string, string>>(`likes/${post.id}`)
   const { data: saved } = useRtdb<number>(user ? `saves/${user.uid}/${post.id}` : null)
-  const mine = (user && likes?.[user.uid]) || null
+  const [pending, setPending] = useState<{ value: string | null } | null>(null)
+  const serverMine = (user && likes?.[user.uid]) || null
+
+  useEffect(() => {
+    if (!pending) return
+    if ((serverMine || null) === pending.value) setPending(null)
+  }, [pending, serverMine])
+
+  useEffect(() => {
+    if (!pending) return
+    const timer = setTimeout(() => setPending(null), 6000)
+    return () => clearTimeout(timer)
+  }, [pending])
+
+  const mine = pending ? pending.value : serverMine
+  const merged: Record<string, string> = { ...(likes ?? {}) }
+  if (user && pending) {
+    if (pending.value) merged[user.uid] = pending.value
+    else delete merged[user.uid]
+  }
   const counts: Record<string, number> = {}
-  for (const v of Object.values(likes ?? {})) counts[v] = (counts[v] ?? 0) + 1
+  for (const v of Object.values(merged)) counts[v] = (counts[v] ?? 0) + 1
   const top = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([k]) => REACTIONS.find((r) => r.key === k))
     .filter(Boolean) as (typeof REACTIONS)[number][]
-  const likeTotal = Object.keys(likes ?? {}).length
-  const react = (next: string | null) => user && setReaction(post.id, user.uid, mine, next).catch(() => toast.error('Sem ligação.'))
-  const save = () => user && toggleSave(user.uid, post.id, Boolean(saved))
+  const likeTotal = Object.keys(merged).length
+  const react = (next: string | null) => {
+    if (!user) return
+    setPending({ value: next })
+    setReaction(post.id, user.uid, serverMine, next).catch(() => {
+      setPending(null)
+      toast.error('Não foi possível registar a reação. Verifique a ligação e tente novamente.')
+    })
+  }
+  const save = () =>
+    user &&
+    toggleSave(user.uid, post.id, Boolean(saved)).catch(() =>
+      toast.error('Não foi possível guardar a publicação. Tente novamente.'),
+    )
   return { mine, top, likeTotal, react, saved: Boolean(saved), save }
 }
 
@@ -463,7 +493,7 @@ export function PostCard({
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="absolute bottom-3 right-3 z-10 rounded-full bg-black/65 p-2 text-white backdrop-blur transition hover:bg-black/80"
+              className="absolute bottom-3 right-3 z-10 rounded-full bg-foreground/75 p-2 text-background transition hover:bg-foreground/90"
               aria-label={muted ? 'Ativar som' : 'Silenciar'}
             >
               {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
@@ -489,7 +519,7 @@ export function PostCard({
         )}
         <Link
           href={postHref}
-          className="absolute right-3 top-3 z-10 flex size-8 items-center justify-center rounded-full bg-foreground/55 text-background backdrop-blur transition hover:bg-foreground/75"
+          className="absolute right-3 top-3 z-10 flex size-8 items-center justify-center rounded-full bg-foreground/70 text-background transition hover:bg-foreground/90"
           aria-label="Abrir publicação"
         >
           <Maximize2 className="size-4" />

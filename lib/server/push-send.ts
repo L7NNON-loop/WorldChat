@@ -21,6 +21,18 @@ type StoredSubscription = {
 }
 
 /**
+ * True when the push service says this subscription can never be delivered again: it expired,
+ * or it was created with an older VAPID key (the device will subscribe again on next launch).
+ */
+export function isStalePushError(error: unknown): boolean {
+  const status = (error as { statusCode?: number }).statusCode
+  if (status === 404 || status === 410) return true
+  if (status !== 403) return false
+  const body = String((error as { body?: string }).body ?? '')
+  return /VAPID/i.test(body) || /credentials/i.test(body)
+}
+
+/**
  * Delivers a Web Push alert to every device the person registered. This runs from trusted
  * server code (for example the assistant reply handler), so it needs no browser session
  * and reaches phones even when the app is closed.
@@ -49,8 +61,7 @@ export async function sendPushToUid(uid: string, payload: ServerPushPayload): Pr
         )
         sent += 1
       } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) {
+        if (isStalePushError(error)) {
           removed += 1
           await db.from('push_subscriptions').delete().eq('id', sub.id).eq('uid', uid).then(() => undefined, () => undefined)
         }

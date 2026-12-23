@@ -5,9 +5,11 @@ import { COMMENT_GIFS } from './gif-library'
 import { clearRtdbCache } from './hooks'
 import { decodeStatsToken } from './stats-share'
 import { requestPush } from './push-client'
+import { WORLDAI_UID } from './worldai'
 import { adOrderFromRow, type Row } from './db/mappers'
 import {
   MIN_WITHDRAW_MT,
+  MIN_PAYMENT_PROOF_LENGTH,
   EMOLA_PREFIXES,
   MPESA_PREFIXES,
   STORY_TTL_MS,
@@ -379,8 +381,9 @@ export async function toggleFollow(me: string, target: string, following: boolea
 /* ---------------- Friends (personal accounts) ---------------- */
 
 export const sendFriendRequest = async (me: string, target: string) => {
-  const { error } = await sb().from('friend_requests').upsert({ from_id: me, to_id: target, created_at: Date.now() }, { onConflict: 'from_id,to_id' })
-  raise(error)
+  // A pending request already exists when the primary key repeats; sending again is a no-op.
+  const { error } = await sb().from('friend_requests').insert({ from_id: me, to_id: target, created_at: Date.now() })
+  if (error && error.code !== '23505') raise(error)
 }
 
 export const cancelFriendRequest = async (me: string, target: string) => {
@@ -579,15 +582,10 @@ export async function deletePost(id: string) {
   raise(error)
 }
 
-/** Sets or clears the user's reaction; the database trigger keeps the post's like counter consistent. */
-export async function setReaction(postId: string, uid: string, current: string | null, next: string | null) {
+/** Sets or clears the user's reaction; the database function validates the write and keeps the counter in sync. */
+export async function setReaction(postId: string, _uid: string, current: string | null, next: string | null) {
   if (current === next) return
-  if (next === null) {
-    const { error } = await sb().from('post_likes').delete().eq('post_id', postId).eq('uid', uid)
-    raise(error)
-    return
-  }
-  const { error } = await sb().from('post_likes').upsert({ post_id: postId, uid, value: next }, { onConflict: 'post_id,uid' })
+  const { error } = await sb().rpc('set_post_reaction', { p_post_id: postId, p_value: next ?? '' })
   raise(error)
 }
 
@@ -633,7 +631,7 @@ export async function addComment(postId: string, uid: string, text: string, opts
   }
   const mentioned = clean && !sharedStats ? await resolveMentionUids(clean, uid).catch(() => []) : []
   for (const target of mentioned) {
-    if (notified.has(target)) continue
+    if (notified.has(target) || target === WORLDAI_UID) continue
     notified.add(target)
     await pushNotification(target, { type: 'mention', actorUid: uid, postId, commentId: id, text: excerpt })
   }
@@ -641,6 +639,7 @@ export async function addComment(postId: string, uid: string, text: string, opts
   if (authorUid && authorUid !== uid && !notified.has(authorUid)) {
     await pushNotification(authorUid, { type: 'comment', actorUid: uid, postId, commentId: id, text: excerpt })
   }
+  return id
 }
 
 export async function deleteComment(postId: string, commentId: string) {
@@ -657,12 +656,10 @@ export async function toggleCommentLike(
   currentlyLiked: boolean,
   authorUid?: string,
 ) {
-  const query = currentlyLiked
-    ? sb().from('comment_likes').delete().eq('post_id', postId).eq('comment_id', commentId).eq('uid', uid)
-    : sb().from('comment_likes').insert({ post_id: postId, comment_id: commentId, uid, created_at: Date.now() })
-  const { error } = await query
+  const { data, error } = await sb().rpc('toggle_comment_like', { p_post_id: postId, p_comment_id: commentId })
   raise(error)
-  if (!currentlyLiked && authorUid && authorUid !== uid) {
+  const liked = typeof data === 'boolean' ? data : !currentlyLiked
+  if (liked && authorUid && authorUid !== uid) {
     await pushNotification(authorUid, { type: 'comment_like', actorUid: uid, postId, commentId })
   }
 }
@@ -886,10 +883,10 @@ export async function sendMessage(chatId: string, uid: string, input: string | M
   return id
 }
 
-export const votePoll = async (chatId: string, messageId: string, uid: string, optionId: string) => {
-  const { error } = await sb()
-    .from('poll_votes')
-    .upsert({ chat_id: chatId, message_id: messageId, user_id: uid, option_id: optionId }, { onConflict: 'chat_id,message_id,user_id' })
+export const votePoll = async (chatId: string, messageId: string, _uid: string, optionId: string) => {
+  // The database validates membership and that the option belongs to the poll; a direct
+  // upsert is rejected because signed-in users may only update the option column.
+  const { error } = await sb().rpc('vote_poll', { p_chat: chatId, p_message: messageId, p_option: optionId })
   raise(error)
 }
 
@@ -962,9 +959,18 @@ export function validateMobileMoney(input: { method: string; name: string; phone
   return errors
 }
 
+export function validatePaymentProof(proof: string) {
+  const clean = proof.trim()
+  if (clean.length < MIN_PAYMENT_PROOF_LENGTH)
+    return `Cole a mensagem de confirmação completa (mínimo ${MIN_PAYMENT_PROOF_LENGTH} caracteres).`
+  if (clean.length > 2000) return 'A mensagem de confirmação é demasiado longa.'
+  if (!/\d/.test(clean)) return 'A mensagem deve incluir os dados da transferência (valor, código ou número).'
+  return null
+}
+
 export async function purchaseVerification(
   uid: string,
-  input: { method: PaymentMethod; available: number; name?: string; phone?: string },
+  input: { method: PaymentMethod; available: number; name?: string; phone?: string; paymentProof?: string },
 ) {
   const now = Date.now()
   if (input.method === 'wallet') {
@@ -975,7 +981,8 @@ export async function purchaseVerification(
     return { status: 'active' as const, expiresAt: Number(result.expiresAt ?? now + VERIFY_DAYS * DAY_MS) }
   }
   const errs = validateMobileMoney({ method: input.method, name: input.name ?? '', phone: input.phone ?? '' })
-  const first = Object.values(errs)[0]
+  const proofIssue = validatePaymentProof(input.paymentProof ?? '')
+  const first = Object.values(errs)[0] ?? proofIssue
   if (first) throw new Error(first)
   const id = newId()
   const { error } = await sb().from('verification_orders').insert({
@@ -985,6 +992,7 @@ export async function purchaseVerification(
     amount_mt: VERIFY_PRICE_MT,
     name: input.name?.trim().toUpperCase(),
     phone: input.phone,
+    payment_proof: input.paymentProof?.trim().slice(0, 2000),
     status: 'pending',
     created_at: now,
   })
@@ -1003,6 +1011,7 @@ export async function boostPost(
     available: number
     name?: string
     phone?: string
+    paymentProof?: string
   },
 ) {
   const { usd, amountMt, days } = adPricing(input.budgetUsd)
@@ -1021,9 +1030,11 @@ export async function boostPost(
     return adOrderFromRow((data ?? {}) as Row)
   }
   const errs = validateMobileMoney({ method: input.method, name: input.name ?? '', phone: input.phone ?? '' })
-  const first = Object.values(errs)[0]
+  const proofIssue = validatePaymentProof(input.paymentProof ?? '')
+  const first = Object.values(errs)[0] ?? proofIssue
   if (first) throw new Error(first)
   const id = newId()
+  const proof = input.paymentProof?.trim().slice(0, 2000)
   const order: AdOrder = {
     id,
     uid,
@@ -1036,6 +1047,7 @@ export async function boostPost(
     method: input.method,
     name: input.name?.trim().toUpperCase(),
     phone: input.phone,
+    ...(proof ? { paymentProof: proof } : {}),
     status: 'pending',
     createdAt: now,
   }
@@ -1051,6 +1063,7 @@ export async function boostPost(
     method: input.method,
     name: order.name ?? null,
     phone: input.phone ?? null,
+    payment_proof: proof ?? null,
     status: 'pending',
     created_at: now,
   })
@@ -1180,9 +1193,36 @@ export async function adminApproveAd(order: AdOrder) {
   raise(error)
 }
 
-export const adminRejectOrder = async (collection: 'verificationOrders' | 'adOrders', id: string) => {
-  const table = collection === 'verificationOrders' ? 'verification_orders' : 'ad_orders'
-  const { error } = await sb().from(table).update({ status: 'rejected', processed_at: Date.now() }).eq('id', id)
+export const adminRejectOrder = async (
+  collection: 'verificationOrders' | 'adOrders',
+  id: string,
+  reason = 'Pagamento não confirmado. Verifique a mensagem de confirmação e tente novamente.',
+) => {
+  const { error } = await sb().rpc('admin_reject_order', {
+    p_kind: collection === 'verificationOrders' ? 'verification' : 'ad',
+    p_order_id: id,
+    p_reason: reason,
+  })
+  raise(error)
+}
+
+/** Permanently removes an account: data is purged and its sign-in is deleted by the admin API route. */
+export const adminRemoveUser = (uid: string) =>
+  authedJson<{ ok: boolean }>('/api/admin/remove-user', { method: 'POST', body: { uid } })
+
+/** Publishes the one-time maintenance dialog shown to every account on its next visit. */
+export const adminSetMaintenanceAlert = async (text: string) => {
+  const clean = text.trim().slice(0, 400)
+  if (!clean) {
+    await sb().from('app_settings').delete().eq('key', 'maintenance_alert')
+    return
+  }
+  const { error } = await sb()
+    .from('app_settings')
+    .upsert(
+      { key: 'maintenance_alert', value: { id: newId(), text: clean, updatedAt: Date.now(), active: true } },
+      { onConflict: 'key' },
+    )
   raise(error)
 }
 

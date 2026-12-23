@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { BadgeCheck, Ban, Coins, ExternalLink, Eye, FileText, Megaphone, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound } from 'lucide-react'
+import { BadgeCheck, Ban, BellRing, Coins, ExternalLink, Eye, FileText, Megaphone, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { TicketCard } from '@/app/(app)/suporte/page'
 import {
   adminApproveAd,
@@ -14,9 +14,11 @@ import {
   adminDeletePost,
   adminGrantBonus,
   adminRejectOrder,
+  adminRemoveUser,
   adminResolveReport,
   adminSetAnnouncement,
   adminSetCreatorRequest,
+  adminSetMaintenanceAlert,
   adminSetSuspended,
   adminSetTicketStatus,
   adminSetWithdrawal,
@@ -28,6 +30,7 @@ import {
   MEDALS,
   OFFICIAL_USERNAMES,
   formatCount,
+  formatDate,
   formatMT,
   formatUSD,
   isOfficialAccount,
@@ -37,7 +40,7 @@ import {
   totalViews,
   type MedalId,
 } from '@/lib/constants'
-import { useAllUsers, useList, usePosts, useRtdb } from '@/lib/hooks'
+import { useAllUsers, useCount, useList, usePosts, useRtdb } from '@/lib/hooks'
 import { LazyVideo } from './lazy-video'
 import type {
   AdOrder,
@@ -331,6 +334,41 @@ function UserAdminCard({
   const [suspendOpen, setSuspendOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [suspending, setSuspending] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [removeOpen, setRemoveOpen] = useState(false)
+  const [removeBusy, setRemoveBusy] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+
+  async function requestDocuments() {
+    if (requesting || official) return
+    setRequesting(true)
+    try {
+      await adminSetSuspended(
+        u.uid,
+        'A administração pediu a verificação da sua identidade. Envie uma imagem do documento e um retrato para continuar a usar a WorldChat.',
+      )
+      toast.success(`Documentos de verificação pedidos a @${u.username}.`)
+    } catch {
+      toast.error('Não foi possível pedir os documentos.')
+    } finally {
+      setRequesting(false)
+    }
+  }
+
+  async function removeProfile() {
+    if (removeBusy) return
+    setRemoveBusy(true)
+    try {
+      await adminRemoveUser(u.uid)
+      toast.success(`Perfil de @${u.username} removido.`)
+      setRemoveOpen(false)
+      setDetailsOpen(false)
+    } catch (err) {
+      toast.error((err as Error).message || 'Não foi possível remover o perfil.')
+    } finally {
+      setRemoveBusy(false)
+    }
+  }
 
   async function grantBonus() {
     const amount = Math.floor(Number(bonusValue))
@@ -406,6 +444,32 @@ function UserAdminCard({
           )}
         >
           {verified ? 'Verificado' : 'Verificar'}
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setDetailsOpen(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition hover:bg-muted"
+        >
+          <Eye className="size-3.5" /> Detalhes
+        </button>
+        <button
+          type="button"
+          disabled={requesting || official}
+          onClick={requestDocuments}
+          title={official ? 'Contas oficiais não precisam de verificação.' : undefined}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition hover:bg-muted disabled:opacity-40"
+        >
+          <FileText className="size-3.5" /> {requesting ? 'A pedir...' : 'Pedir documentos'}
+        </button>
+        <button
+          type="button"
+          disabled={official}
+          onClick={() => setRemoveOpen(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-xs font-bold text-destructive transition hover:bg-destructive/10 disabled:opacity-40"
+        >
+          <Trash2 className="size-3.5" /> Remover perfil
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -510,7 +574,138 @@ function UserAdminCard({
           <Ban className="size-3.5" /> Suspender conta
         </button>
       )}
+
+      {detailsOpen && (
+        <UserDetailsDialog
+          user={u}
+          onClose={() => setDetailsOpen(false)}
+          onRequestDocuments={requestDocuments}
+          onRemove={() => setRemoveOpen(true)}
+          requesting={requesting}
+        />
+      )}
+
+      <Modal
+        open={removeOpen}
+        onClose={() => {
+          if (!removeBusy) setRemoveOpen(false)
+        }}
+        title="Remover perfil permanentemente"
+        className="sm:max-w-md"
+      >
+        <div className="flex flex-col gap-4 p-5">
+          <p className="text-sm leading-relaxed">
+            Vai remover <strong>@{u.username || u.name}</strong> ({u.email}) e todas as suas publicações, comentários,
+            seguidores, mensagens, encomendas e dados. O acesso da conta é apagado e não pode ser recuperado.
+          </p>
+          <p className="rounded-xl border border-destructive/25 bg-destructive/[0.06] p-3 text-xs leading-relaxed text-destructive">
+            Se só quer que a pessoa envie documentos de verificação, use «Banir» ou «Pedir documentos» em vez de remover.
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              disabled={removeBusy}
+              onClick={() => setRemoveOpen(false)}
+              className="h-10 rounded-full border px-5 text-sm font-semibold transition hover:bg-muted disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={removeBusy}
+              onClick={removeProfile}
+              className="h-10 rounded-full bg-destructive px-5 text-sm font-semibold text-background transition hover:bg-destructive/90 disabled:opacity-50"
+            >
+              {removeBusy ? 'A remover...' : 'Remover definitivamente'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
+  )
+}
+
+function UserDetailsDialog({
+  user: u,
+  onClose,
+  onRequestDocuments,
+  onRemove,
+  requesting,
+}: {
+  user: UserProfile
+  onClose: () => void
+  onRequestDocuments: () => void
+  onRemove: () => void
+  requesting: boolean
+}) {
+  const followers = useCount(`followers/${u.uid}`) + (u.bonusFollowers ?? 0)
+  const following = useCount(`following/${u.uid}`)
+  const friends = useCount(`friends/${u.uid}`)
+  const { posts } = usePosts()
+  const postCount = posts.filter((p) => p.uid === u.uid).length
+  const rows: [string, string][] = [
+    ['ID da conta', u.uid],
+    ['Email', u.email || '—'],
+    ['Nome', u.name || '—'],
+    ['Utilizador', u.username ? `@${u.username}` : '—'],
+    ['Estado', u.suspended ? `Suspenso${u.suspendedReason ? ` · ${u.suspendedReason}` : ''}` : 'Ativo'],
+    ['Verificação', isVerified(u) ? 'Verificado' : 'Não verificado'],
+    ['Seguidores', String(followers)],
+    ['A seguir', String(following)],
+    ['Amigos', String(friends)],
+    ['Publicações', String(postCount)],
+    ['Conta criada', formatDate(u.createdAt)],
+    ['Último acesso', u.lastSeen ? timeAgo(u.lastSeen) : '—'],
+  ]
+  return (
+    <Modal open onClose={onClose} title={`Dados de @${u.username || u.name}`} className="sm:max-w-lg">
+      <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-5">
+        <div className="flex items-center gap-3">
+          <Avatar user={u} size={52} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">{u.name || u.username}</p>
+            <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+          </div>
+        </div>
+        <dl className="flex flex-col divide-y rounded-2xl border bg-card">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+              <dt className="shrink-0 text-xs font-semibold text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-words text-right text-xs font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {!isOfficialAccount(u) && (
+          <div className="flex flex-wrap gap-2">
+            {!u.suspended && (
+              <button
+                type="button"
+                disabled={requesting}
+                onClick={onRequestDocuments}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition hover:bg-muted disabled:opacity-50"
+              >
+                <FileText className="size-3.5" /> {requesting ? 'A pedir...' : 'Pedir documentos'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onRemove}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-destructive/30 px-4 text-xs font-bold text-destructive transition hover:bg-destructive/10"
+            >
+              <Trash2 className="size-3.5" /> Remover perfil
+            </button>
+          </div>
+        )}
+        {u.username && (
+          <Link
+            href={`/u/${u.username}`}
+            className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-primary hover:underline"
+          >
+            Abrir perfil público <ExternalLink className="size-3" aria-hidden />
+          </Link>
+        )}
+      </div>
+    </Modal>
   )
 }
 
@@ -732,6 +927,24 @@ function OrdersAdmin() {
   const creatorList = Object.values(creators ?? {}).sort(
     (a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.createdAt - a.createdAt,
   )
+  const [rejecting, setRejecting] = useState<{ collection: 'verificationOrders' | 'adOrders'; id: string; label: string } | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectBusy, setRejectBusy] = useState(false)
+
+  async function confirmReject() {
+    if (!rejecting || rejectBusy) return
+    setRejectBusy(true)
+    try {
+      await adminRejectOrder(rejecting.collection, rejecting.id, rejectReason)
+      toast('Pedido recusado. O motivo ficou visível para o utilizador.')
+      setRejecting(null)
+      setRejectReason('')
+    } catch (err) {
+      toast.error((err as Error).message || 'Não foi possível recusar o pedido.')
+    } finally {
+      setRejectBusy(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -744,34 +957,53 @@ function OrdersAdmin() {
         ) : (
           <ul className="flex flex-col divide-y rounded-2xl border bg-card">
             {sortedVer.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-center gap-3 p-4">
-                <Avatar user={users[v.uid]} size={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">@{users[v.uid]?.username ?? v.uid.slice(0, 6)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatMT(v.amountMt)} · {v.method === 'mpesa' ? 'M-Pesa' : v.method === 'emola' ? 'e-Mola' : 'Carteira'}
-                    {v.phone ? ` ${v.phone}` : ''} · {timeAgo(v.createdAt)}
-                  </p>
-                </div>
-                {v.status === 'pending' ? (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => adminApproveVerification(v).then(() => toast.success('Verificação ativada'))}
-                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
-                    >
-                      Aprovar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => adminRejectOrder('verificationOrders', v.id).then(() => toast('Pedido recusado'))}
-                      className="rounded-lg bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
-                    >
-                      Recusar
-                    </button>
+              <li key={v.id} className="flex flex-col gap-3 p-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Avatar user={users[v.uid]} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">
+                      @{users[v.uid]?.username ?? v.uid.slice(0, 6)}
+                      {v.name ? <span className="font-normal text-muted-foreground"> · {v.name}</span> : null}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatMT(v.amountMt)} · {v.method === 'mpesa' ? 'M-Pesa' : v.method === 'emola' ? 'e-Mola' : 'Carteira'}
+                      {v.phone ? ` · ${v.phone}` : ''} · {timeAgo(v.createdAt)}
+                    </p>
                   </div>
-                ) : (
-                  <OrderPill status={v.status} />
+                  {v.status === 'pending' ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adminApproveVerification(v)
+                            .then(() => toast.success('Verificação ativada'))
+                            .catch(() => toast.error('Não foi possível aprovar.'))
+                        }
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                      >
+                        Aprovar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRejecting({
+                            collection: 'verificationOrders',
+                            id: v.id,
+                            label: `Verificação de @${users[v.uid]?.username ?? v.uid.slice(0, 6)}`,
+                          })
+                        }
+                        className="rounded-lg bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  ) : (
+                    <OrderPill status={v.status} />
+                  )}
+                </div>
+                {v.paymentProof && <ProofBlock text={v.paymentProof} />}
+                {v.status === 'rejected' && v.rejectionReason && (
+                  <p className="text-xs leading-relaxed text-destructive">Motivo enviado: {v.rejectionReason}</p>
                 )}
               </li>
             ))}
@@ -788,37 +1020,54 @@ function OrdersAdmin() {
         ) : (
           <ul className="flex flex-col divide-y rounded-2xl border bg-card">
             {sortedAds.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 p-4">
-                <Avatar user={users[a.uid]} size={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">
-                    {a.sponsor} · @{users[a.uid]?.username ?? a.uid.slice(0, 6)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatUSD(a.budgetUsd)} ({formatMT(a.amountMt)}) · {a.days} {a.days === 1 ? 'dia' : 'dias'}
-                    {a.location ? ` · ${a.location}` : ''} · {a.method === 'wallet' ? 'Carteira' : a.method === 'mpesa' ? 'M-Pesa' : 'e-Mola'}
-                    {a.phone ? ` ${a.phone}` : ''} · {timeAgo(a.createdAt)}
-                  </p>
-                </div>
-                {a.status === 'pending' ? (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => adminApproveAd(a).then(() => toast.success('Anúncio ativado'))}
-                      className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
-                    >
-                      Aprovar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => adminRejectOrder('adOrders', a.id).then(() => toast('Pedido recusado'))}
-                      className="rounded-lg bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
-                    >
-                      Recusar
-                    </button>
+              <li key={a.id} className="flex flex-col gap-3 p-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Avatar user={users[a.uid]} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">
+                      {a.sponsor} · @{users[a.uid]?.username ?? a.uid.slice(0, 6)}
+                      {a.name ? <span className="font-normal text-muted-foreground"> · {a.name}</span> : null}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatUSD(a.budgetUsd)} ({formatMT(a.amountMt)}) · {a.days} {a.days === 1 ? 'dia' : 'dias'}
+                      {a.location ? ` · ${a.location}` : ''} · {a.method === 'wallet' ? 'Carteira' : a.method === 'mpesa' ? 'M-Pesa' : 'e-Mola'}
+                      {a.phone ? ` · ${a.phone}` : ''} · {timeAgo(a.createdAt)}
+                    </p>
                   </div>
-                ) : (
-                  <OrderPill status={a.status} />
+                  {a.status === 'pending' ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adminApproveAd(a)
+                            .then(() => toast.success('Anúncio ativado'))
+                            .catch(() => toast.error('Não foi possível aprovar.'))
+                        }
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                      >
+                        Aprovar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRejecting({
+                            collection: 'adOrders',
+                            id: a.id,
+                            label: `Anúncio de ${a.sponsor}`,
+                          })
+                        }
+                        className="rounded-lg bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  ) : (
+                    <OrderPill status={a.status} />
+                  )}
+                </div>
+                {a.paymentProof && <ProofBlock text={a.paymentProof} />}
+                {a.status === 'rejected' && a.rejectionReason && (
+                  <p className="text-xs leading-relaxed text-destructive">Motivo enviado: {a.rejectionReason}</p>
                 )}
               </li>
             ))}
@@ -873,6 +1122,62 @@ function OrdersAdmin() {
           </ul>
         )}
       </section>
+
+      <Modal
+        open={Boolean(rejecting)}
+        onClose={() => {
+          if (rejectBusy) return
+          setRejecting(null)
+          setRejectReason('')
+        }}
+        title="Recusar pedido"
+      >
+        <div className="flex flex-col gap-3 p-5">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {rejecting?.label}. Escreva o motivo que o utilizador vai ver na sua conta.
+          </p>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Motivo da recusa
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value.slice(0, 400))}
+              rows={3}
+              placeholder="Ex: A mensagem de confirmação não corresponde a nenhuma transferência para 853984699."
+              className="resize-none rounded-xl border bg-muted/40 p-3 text-sm font-normal leading-relaxed outline-none focus:border-foreground focus:bg-background"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={rejectBusy}
+              onClick={confirmReject}
+              className="h-10 rounded-full bg-destructive px-5 text-sm font-semibold text-background transition hover:bg-destructive/90 disabled:opacity-50"
+            >
+              {rejectBusy ? 'A recusar...' : 'Confirmar recusa'}
+            </button>
+            <button
+              type="button"
+              disabled={rejectBusy}
+              onClick={() => {
+                setRejecting(null)
+                setRejectReason('')
+              }}
+              className="h-10 rounded-full border px-5 text-sm font-semibold transition hover:bg-muted"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+function ProofBlock({ text }: { text: string }) {
+  return (
+    <div className="rounded-xl bg-muted/50 px-3.5 py-3">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Mensagem de confirmação</p>
+      <p className="mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-foreground/90">{text}</p>
     </div>
   )
 }
@@ -1232,8 +1537,25 @@ function TicketsAdmin() {
 
 function SettingsAdmin() {
   const { data: announcement } = useRtdb<Announcement>('settings/announcement')
+  const { data: maintenance } = useRtdb<{ id: string; text: string; updatedAt: number }>('settings/maintenance_alert')
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
+  const [maintText, setMaintText] = useState('')
+  const [maintSaving, setMaintSaving] = useState(false)
+
+  async function saveMaintenance() {
+    if (maintSaving) return
+    setMaintSaving(true)
+    try {
+      await adminSetMaintenanceAlert(maintText)
+      toast.success(maintText.trim() ? 'Alerta de manutenção enviado a todos.' : 'Alerta de manutenção removido.')
+      setMaintText('')
+    } catch {
+      toast.error('Não foi possível publicar o alerta de manutenção.')
+    } finally {
+      setMaintSaving(false)
+    }
+  }
 
   async function save() {
     setSaving(true)
@@ -1287,6 +1609,49 @@ function SettingsAdmin() {
             {text.trim() ? 'Publicar aviso' : 'Remover aviso'}
           </button>
           <span className="self-center text-[11px] text-muted-foreground">{text.length}/200</span>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <BellRing className="size-5 text-warning" />
+          <h2 className="font-display text-lg font-semibold">Alerta de manutenção</h2>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Mostra um diálogo a todos os utilizadores na próxima vez que abrirem a WorldChat. Cada pessoa vê o diálogo uma
+          única vez por alerta.
+        </p>
+        {maintenance?.text ? (
+          <div className="flex flex-col gap-1.5 rounded-xl border border-warning/30 bg-warning/[0.07] px-3.5 py-2.5 text-sm">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-warning">Alerta ativo</span>
+            <p className="whitespace-pre-line break-words">{maintenance.text}</p>
+            <span className="text-[11px] text-muted-foreground">Publicado {timeAgo(maintenance.updatedAt)}</span>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">Nenhum alerta ativo.</p>
+        )}
+        <label htmlFor="admin-maintenance" className="text-xs font-semibold">
+          Novo alerta de manutenção
+        </label>
+        <textarea
+          id="admin-maintenance"
+          value={maintText}
+          onChange={(e) => setMaintText(e.target.value)}
+          maxLength={400}
+          rows={3}
+          placeholder="Ex: Estamos a fazer manutenção. As publicações podem ficar lentas durante alguns minutos."
+          className="resize-none rounded-xl border bg-muted/40 p-3 text-sm leading-relaxed outline-none focus:border-foreground focus:bg-background"
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={maintSaving}
+            onClick={saveMaintenance}
+            className="h-10 rounded-full bg-foreground px-5 text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-50"
+          >
+            {maintSaving ? 'A enviar...' : maintText.trim() ? 'Enviar alerta a todos' : 'Remover alerta'}
+          </button>
+          <span className="self-center text-[11px] text-muted-foreground">{maintText.length}/400</span>
         </div>
       </section>
 
