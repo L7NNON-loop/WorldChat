@@ -181,6 +181,10 @@ export async function loginWithIdentifier(identifier: string, password: string) 
   raise(authFailure(error))
 }
 
+/** Changes the password directly from a signed-in device, without an email code. */
+export const changePassword = (password: string) =>
+  authedJson<{ ok: boolean }>('/api/auth/change', { method: 'POST', body: { password } })
+
 export const login = async (email: string, password: string) => {
   const { data, error } = await sb().auth.signInWithPassword({ email: email.trim(), password })
   const failure = authFailure(error)

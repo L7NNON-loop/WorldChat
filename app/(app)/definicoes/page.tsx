@@ -13,7 +13,6 @@ import {
   KeyRound,
   LifeBuoy,
   LogOut,
-  MailCheck,
   Megaphone,
   Share2,
   ShieldCheck,
@@ -29,7 +28,7 @@ import { BlockedAccountsSettings } from '@/components/eco/privacy-settings'
 import { QuickAccessCode } from '@/components/eco/quick-access-code'
 import { DesignSettings, ThemeSettings } from '@/components/eco/theme-toggle'
 import { useInstallPrompt } from '@/components/eco/pwa-register'
-import { logout, saveProfile, sendPasswordChangeEmail, sendVerificationEmail, setAccountType } from '@/lib/api'
+import { changePassword, logout, saveProfile, sendVerificationEmail, setAccountType } from '@/lib/api'
 import { authErrorMessage } from '@/lib/auth-errors'
 import { useAuth } from '@/lib/auth-context'
 import { ACCOUNT_TYPES, CATEGORIES, COUNTRIES, accountTypeOf } from '@/lib/constants'
@@ -56,7 +55,9 @@ export default function SettingsPage() {
   const [uploading, setUploading] = useState<'avatar' | 'cover' | null>(null)
   const [securityOpen, setSecurityOpen] = useState(false)
   const [sendingCode, setSendingCode] = useState(false)
-  const [codeSent, setCodeSent] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [verifying, setVerifying] = useState(false)
   const avatarRef = useRef<HTMLInputElement>(null)
   const coverRef = useRef<HTMLInputElement>(null)
@@ -83,28 +84,34 @@ export default function SettingsPage() {
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
 
   function openSecurity() {
-    setCodeSent(false)
+    setNewPassword('')
+    setConfirmPassword('')
+    setPasswordError('')
     setSendingCode(false)
     setSecurityOpen(true)
   }
 
   function closeSecurity() {
     setSecurityOpen(false)
-    setCodeSent(false)
+    setNewPassword('')
+    setConfirmPassword('')
+    setPasswordError('')
     setSendingCode(false)
   }
 
-  async function sendPasswordCode() {
-    if (!profile || sendingCode) return
-    const email = profile.email || user?.email || ''
-    if (!email) return toast.error('A sua conta não tem um email associado.')
+  async function submitNewPassword(e: FormEvent) {
+    e.preventDefault()
+    if (sendingCode) return
+    if (newPassword.length < 6) return setPasswordError('A nova palavra-passe deve ter pelo menos 6 caracteres.')
+    if (newPassword !== confirmPassword) return setPasswordError('As palavras-passe não coincidem.')
     setSendingCode(true)
+    setPasswordError('')
     try {
-      await sendPasswordChangeEmail(email)
-      setCodeSent(true)
-      toast.success('Código de verificação enviado para o seu email.')
-    } catch (e) {
-      toast.error(authErrorMessage(e))
+      await changePassword(newPassword)
+      toast.success('Palavra-passe alterada com sucesso.')
+      closeSecurity()
+    } catch (err) {
+      setPasswordError(authErrorMessage(err))
     } finally {
       setSendingCode(false)
     }
@@ -288,7 +295,7 @@ export default function SettingsPage() {
         <div>
           <h2 className="font-display text-lg font-semibold">Segurança</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Alterações importantes, como a palavra-passe, são confirmadas com uma ligação de uso único enviada para o seu email.
+            Como tem sessão iniciada neste dispositivo, pode mudar a palavra-passe diretamente, sem email nem código.
             Reforça o acesso com um código de acesso rápido.
           </p>
         </div>
@@ -322,7 +329,7 @@ export default function SettingsPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Palavra-passe</p>
-              <p className="text-xs leading-relaxed text-muted-foreground">Alterar exige um código de verificação enviado para o seu email.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Mude diretamente neste dispositivo, sem email nem código.</p>
             </div>
             <button
               type="button"
@@ -408,61 +415,60 @@ export default function SettingsPage() {
       <DevCredit className="pt-1" />
 
       <Modal open={securityOpen} onClose={closeSecurity} title="Alterar palavra-passe">
-        {codeSent ? (
-          <div className="flex flex-col items-center gap-4 px-6 py-8 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <MailCheck className="size-7" />
-            </span>
-            <h3 className="font-display text-lg font-bold">Verifique o seu email</h3>
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Enviámos uma ligação de recuperação de uso único para{' '}
-              <strong className="break-all text-foreground">{profile.email || user?.email}</strong>. Abra o email e siga a
-              ligação para definir a nova palavra-passe, ou copie a ligação e cole-a na página de confirmação.
+        <form onSubmit={submitNewPassword} className="flex flex-col gap-4 p-5">
+          <div className="flex items-start gap-3 rounded-2xl bg-muted/60 p-3.5">
+            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Tem sessão iniciada neste dispositivo, por isso a nova palavra-passe fica ativa na hora — sem email nem
+              código. A sessão atual mantém-se.
             </p>
-            <Link
-              href="/redefinir"
-              className="flex h-11 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-            >
-              Introduzir código de verificação
-            </Link>
-            <button
-              type="button"
-              onClick={sendPasswordCode}
-              disabled={sendingCode}
-              className="text-xs font-semibold text-primary hover:underline disabled:opacity-60"
-            >
-              {sendingCode ? 'A reenviar...' : 'Reenviar email de verificação'}
-            </button>
           </div>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              sendPasswordCode()
-            }}
-            className="flex flex-col gap-4 p-5"
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Nova palavra-passe
+            <input
+              required
+              minLength={6}
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Pelo menos 6 caracteres"
+              className={input}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Confirmar nova palavra-passe
+            <input
+              required
+              minLength={6}
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Repita a nova palavra-passe"
+              className={input}
+              aria-invalid={confirmPassword.length > 0 && confirmPassword !== newPassword}
+            />
+          </label>
+          {confirmPassword.length > 0 && confirmPassword !== newPassword && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              As palavras-passe não coincidem.
+            </p>
+          )}
+          {passwordError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {passwordError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={sendingCode}
+            className="flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-bold text-background transition hover:bg-foreground/90 disabled:opacity-60"
           >
-            <div className="flex items-start gap-3 rounded-2xl bg-muted/60 p-3.5">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Para proteger a sua conta, vamos enviar um código de verificação de uso único para{' '}
-                <strong className="break-all text-foreground">{profile.email || user?.email}</strong>. Só depois de o
-                confirmar poderá escolher a nova palavra-passe.
-              </p>
-            </div>
-            <button
-              type="submit"
-              disabled={sendingCode}
-              className="flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-bold text-background transition hover:bg-foreground/90 disabled:opacity-60"
-            >
-              {sendingCode ? <Spinner className="size-4" /> : <KeyRound className="size-4" />}
-              {sendingCode ? 'A enviar código...' : 'Enviar código de verificação'}
-            </button>
-            <Link href="/redefinir" className="text-center text-xs font-semibold text-primary hover:underline">
-              Já tenho um código de verificação
-            </Link>
-          </form>
-        )}
+            {sendingCode ? <Spinner className="size-4" /> : <KeyRound className="size-4" />}
+            {sendingCode ? 'A mudar...' : 'Mudar palavra-passe'}
+          </button>
+        </form>
       </Modal>
     </div>
   )
