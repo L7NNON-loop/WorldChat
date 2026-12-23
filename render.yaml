@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ecochat
+    runtime: node
+    plan: free
+    region: frankfurt
+    autoDeploy: true
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm exec next start -p $PORT
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: privateKey
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        value: slayer-bot-pro-v2.firebaseapp.com
+      - key: NEXT_PUBLIC_FIREBASE_DATABASE_URL
+        value: https://slayer-bot-pro-v2-default-rtdb.firebaseio.com
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        value: slayer-bot-pro-v2
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        value: slayer-bot-pro-v2.appspot.com
+      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+        value: "432320404402"
+      - key: NEXT_PUBLIC_FIREBASE_APP_ID
+        value: "1:432320404402:web:63bda5bf449d732a22a2ab"
+      - key: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+        value: G-9RT2B4YGC4

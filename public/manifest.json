@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "WorldChat — Partilhe, converse e ganhe",
+  "short_name": "WorldChat",
+  "description": "Conecte-se com milhões de pessoas, torne-se criador de conteúdos e convide amigos para ganhar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#063b33",
+  "theme_color": "#0f766e",
+  "lang": "pt",
+  "dir": "ltr",
+  "categories": ["social", "communication"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mensagens",
+      "short_name": "Mensagens",
+      "url": "/mensagens",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Explorar",
+      "short_name": "Explorar",
+      "url": "/explorar",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Carteira",
+      "short_name": "Carteira",
+      "url": "/carteira",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

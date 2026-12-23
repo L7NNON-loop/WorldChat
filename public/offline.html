@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
+    <title>Sem ligação · WorldChat</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #ffffff;
+        --fg: #0b1a1a;
+        --muted: #5f6f6d;
+        --card: #f5f8f7;
+        --border: #e3e8e7;
+        --primary: #0f766e;
+        --accent: #f97316;
+        --dot: rgba(11, 26, 26, 0.15);
+        --shadow: 0 34px 80px -46px rgba(11, 26, 26, 0.55);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #07110f;
+          --fg: #e9f4f1;
+          --muted: #98ada8;
+          --card: #0c1a17;
+          --border: #1c3530;
+          --primary: #2dd4bf;
+          --accent: #fb923c;
+          --dot: rgba(233, 244, 241, 0.14);
+          --shadow: 0 34px 80px -46px rgba(0, 0, 0, 0.8);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        min-height: 100dvh;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        flex-direction: column;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 62rem;
+        margin: 0 auto;
+        padding: 16px 20px 20px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--fg);
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+      .brand img {
+        width: 36px;
+        height: 36px;
+        border-radius: 26%;
+        display: block;
+      }
+      .brand span em {
+        color: var(--primary);
+        font-style: normal;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        color: var(--fg);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .pill i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+        animation: ping 1.8s ease-out infinite;
+      }
+      main {
+        flex: 1;
+        display: grid;
+        align-items: center;
+        gap: 28px;
+        padding: 32px 0;
+      }
+      @media (min-width: 860px) {
+        main {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+          gap: 56px;
+          padding: 44px 0;
+        }
+        .art {
+          order: 2;
+        }
+        .copy {
+          order: 1;
+        }
+      }
+      h1 {
+        margin: 18px 0 0;
+        font-size: clamp(2.2rem, 8vw, 3.25rem);
+        line-height: 1.02;
+        letter-spacing: -0.035em;
+        font-weight: 800;
+        text-wrap: balance;
+      }
+      p.lead {
+        margin: 14px 0 0;
+        max-width: 28rem;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.65;
+        text-wrap: pretty;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 22px;
+      }
+      .btn {
+        height: 48px;
+        padding: 0 22px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--fg);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .btn.primary {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+        box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--fg) 70%, transparent);
+      }
+      .btn:hover {
+        filter: brightness(1.05);
+      }
+      .btn svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+      }
+      .spin {
+        animation: spin 0.9s linear infinite;
+      }
+      .tips {
+        list-style: none;
+        margin: 20px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .tips li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .tips span {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: color-mix(in srgb, var(--primary) 14%, transparent);
+        color: var(--primary);
+        font-size: 10px;
+        font-weight: 800;
+      }
+      .art {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        width: 100%;
+        max-width: 420px;
+        margin: 0 auto;
+        border: 1px solid var(--border);
+        border-radius: 36px;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        background-image: radial-gradient(var(--dot) 1.1px, transparent 1.1px),
+          linear-gradient(155deg, color-mix(in srgb, var(--primary) 9%, var(--card)) 0%, var(--card) 46%, color-mix(in srgb, var(--accent) 9%, var(--card)) 100%);
+        background-size: 22px 22px, auto;
+        box-shadow: var(--shadow);
+      }
+      .stage {
+        position: relative;
+        width: 176px;
+        height: 176px;
+        display: grid;
+        place-items: center;
+      }
+      .ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+        animation: ripple 2.8s ease-out infinite;
+      }
+      .ring.b {
+        border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+        animation-delay: 1.25s;
+      }
+      .orbit {
+        position: absolute;
+        inset: 5px;
+        border-radius: 50%;
+        border: 1.5px dashed color-mix(in srgb, var(--primary) 42%, transparent);
+        animation: spin 26s linear infinite;
+      }
+      .emblem {
+        position: relative;
+        width: 104px;
+        height: 104px;
+        border-radius: 32px;
+        display: grid;
+        place-items: center;
+        background: var(--card);
+        border: 1px solid var(--border);
+        box-shadow: 0 24px 44px -22px rgba(6, 59, 51, 0.55);
+      }
+      .emblem img {
+        width: 72px;
+        height: 72px;
+        border-radius: 26%;
+        display: block;
+      }
+      .signal {
+        position: absolute;
+        right: 20px;
+        bottom: 20px;
+        width: 48px;
+        height: 48px;
+        border-radius: 16px;
+        border: 3px solid var(--card);
+        background: var(--fg);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.5);
+        animation: bob 3.6s ease-in-out infinite;
+      }
+      .signal svg {
+        width: 22px;
+        height: 22px;
+      }
+      .status {
+        margin-top: 18px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .status b {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .status.ok b {
+        background: var(--primary);
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      footer strong {
+        color: var(--fg);
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      @keyframes ripple {
+        0% {
+          transform: scale(0.68);
+          opacity: 0.85;
+        }
+        100% {
+          transform: scale(1.38);
+          opacity: 0;
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes bob {
+        0%,
+        100% {
+          transform: translateY(0) rotate(-3deg);
+        }
+        50% {
+          transform: translateY(-5px) rotate(3deg);
+        }
+      }
+      @keyframes ping {
+        0% {
+          box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+        }
+        70%,
+        100% {
+          box-shadow: 0 0 0 7px transparent;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a href="/" class="brand" aria-label="WorldChat — página inicial">
+          <img src="/logo.webp" alt="" width="36" height="36" />
+          <span>World<em>Chat</em></span>
+        </a>
+      </header>
+
+      <main>
+        <section class="copy" aria-labelledby="offline-title">
+          <span class="pill"><i aria-hidden="true"></i> Modo offline</span>
+          <h1 id="offline-title">Sem ligação à internet.</h1>
+          <p class="lead">
+            Não conseguimos chegar à WorldChat. Verifique o Wi-Fi ou os dados móveis e tente novamente — o que já foi
+            carregado continua guardado neste dispositivo.
+          </p>
+          <div class="actions">
+            <button class="btn primary" id="retry" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span id="retry-label">Tentar novamente</span>
+            </button>
+            <a class="btn" href="/">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5 9.5V21h14V9.5" />
+              </svg>
+              Voltar ao início
+            </a>
+          </div>
+          <ul class="tips">
+            <li><span aria-hidden="true">✓</span> Confirme o Wi-Fi ou os dados móveis.</li>
+            <li><span aria-hidden="true">✓</span> Desligue e volte a ligar o modo de avião.</li>
+            <li><span aria-hidden="true">✓</span> Aguarde alguns segundos e tente novamente.</li>
+          </ul>
+          <p class="status" id="status" role="status" aria-live="polite"><b aria-hidden="true"></b><span>A ligação está em baixo.</span></p>
+        </section>
+
+        <section class="art" role="img" aria-label="Emblema da WorldChat com o sinal de rede interrompido">
+          <div class="stage" aria-hidden="true">
+            <span class="ring"></span>
+            <span class="ring b"></span>
+            <span class="orbit"></span>
+            <span class="emblem">
+              <img src="/logo.webp" alt="" width="72" height="72" />
+            </span>
+            <span class="signal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 2l20 20" />
+                <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+                <path d="M2 8.8a15 15 0 0 1 4.2-2.9" />
+                <path d="M5 12.6a10 10 0 0 1 5.2-2.7" />
+                <path d="M10.7 5.1A15 15 0 0 1 22 8.8" />
+                <path d="M16.7 11.5a10 10 0 0 1 2.3 1.1" />
+                <circle cx="12" cy="20" r=".6" fill="currentColor" />
+              </svg>
+            </span>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>Created by: <strong>Milionário Mods</strong></span>
+        <span>WorldChat · Modo offline</span>
+      </footer>
+    </div>
+
+    <script>
+      ;(function () {
+        var button = document.getElementById('retry')
+        var label = document.getElementById('retry-label')
+        var status = document.getElementById('status')
+        var statusText = status.querySelector('span')
+        var svg = button.querySelector('svg')
+
+        button.addEventListener('click', function () {
+          label.textContent = 'A tentar ligar…'
+          svg.classList.add('spin')
+          button.disabled = true
+          button.style.opacity = '0.72'
+          window.setTimeout(function () {
+            window.location.reload()
+          }, 350)
+        })
+
+        window.addEventListener('online', function () {
+          status.classList.add('ok')
+          statusText.textContent = 'Ligação restabelecida. A abrir a WorldChat…'
+          label.textContent = 'Ligação restabelecida'
+          window.setTimeout(function () {
+            window.location.reload()
+          }, 700)
+        })
+
+        window.addEventListener('offline', function () {
+          status.classList.remove('ok')
+          statusText.textContent = 'A ligação está em baixo.'
+        })
+      })()
+    </script>
+  </body>
+</html>

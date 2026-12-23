@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WorldChat">
+
+  <defs>
+    <linearGradient id="k-tile" x1="64" y1="20" x2="452" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#04352E"/>
+      <stop offset=".48" stop-color="#0A5A4F"/>
+      <stop offset="1" stop-color="#108577"/>
+    </linearGradient>
+    <radialGradient id="k-aurora" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(132 88) rotate(46) scale(330 290)">
+      <stop offset="0" stop-color="#7FF3DF" stop-opacity=".4"/>
+      <stop offset=".58" stop-color="#5EEAD4" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="k-warm" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(438 436) rotate(-45) scale(196)">
+      <stop offset="0" stop-color="#FB923C" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#FB923C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="k-globe" x1="136" y1="112" x2="376" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".4" stop-color="#DCFFF4"/>
+      <stop offset=".78" stop-color="#8DF2D9"/>
+      <stop offset="1" stop-color="#43DCC4"/>
+    </linearGradient>
+    <linearGradient id="k-dot" x1="396" y1="78" x2="440" y2="134" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FED7AA"/>
+      <stop offset=".5" stop-color="#FB923C"/>
+      <stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="k-rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".38"/>
+      <stop offset=".42" stop-color="#FFFFFF" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#00110E" stop-opacity=".2"/>
+    </linearGradient>
+    <filter id="k-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#011512" flood-opacity=".38"/>
+    </filter>
+    <mask id="k-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <g fill="#fff">
+        <circle cx="252" cy="248" r="132"/>
+        <path d="M 148 324 Q 116 382 96 436 Q 162 410 228 378 Z"/>
+      </g>
+      <g fill="none" stroke="#000" stroke-linecap="round">
+        <ellipse cx="252" cy="248" rx="62" ry="132" stroke-width="15"/>
+        <path d="M 122 248 H 382" stroke-width="15"/>
+        <path d="M 133 194 Q 252 156 371 194" stroke-width="13"/>
+        <path d="M 133 302 Q 252 340 371 302" stroke-width="13"/>
+      </g>
+    </mask>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#k-tile)"/>
+  <rect width="512" height="512" fill="url(#k-aurora)"/>
+  <rect width="512" height="512" fill="url(#k-warm)"/>
+  <g transform="translate(256 256) scale(0.82) translate(-256 -256)">
+    
+  <g transform="translate(-14 -12)">
+    <g filter="url(#k-shadow)">
+      <rect x="60" y="64" width="384" height="384" fill="url(#k-globe)" mask="url(#k-cut)"/>
+    </g>
+    <path d="M 160 300 A 132 132 0 0 1 252 116" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"/>
+    <g filter="url(#k-shadow)">
+      <circle cx="418" cy="102" r="35" fill="#063B33"/>
+      <circle cx="418" cy="102" r="28" fill="url(#k-dot)"/>
+      <ellipse cx="410" cy="93" rx="9" ry="6" fill="#fff" opacity=".55" transform="rotate(-34 410 93)"/>
+    </g>
+  </g>
+
+  </g>
+</svg>
