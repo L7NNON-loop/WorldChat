@@ -42,7 +42,7 @@ export function BalanceCard({
         <p
           className={cn(
             'font-display font-bold leading-tight tracking-tight text-balance',
-            compact ? 'text-[13px]' : 'text-[30px] sm:text-[34px]',
+            compact ? 'text-[13px]' : 'text-[22px] sm:text-[24px]',
           )}
         >
           {formatMT(amount)}

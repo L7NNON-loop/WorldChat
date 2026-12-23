@@ -6,11 +6,15 @@ import { Check, Copy, FileText, Mic, Reply } from 'lucide-react'
 import { appleEmojiUrl, formatDuration, formatFileSize, REACTIONS } from '@/lib/constants'
 import { splitGroupLinks } from '@/lib/group-link'
 import { splitPostLinks } from '@/lib/post-link'
+import { decodeStatsToken } from '@/lib/stats-share'
+import { WORLDAI_NAME, WORLDAI_UID } from '@/lib/worldai'
 import type { Message, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Avatar } from '../avatar'
+import { AssistantMark } from '../assistant-icon'
+import { Avatar, VerifiedBadge } from '../avatar'
 import { GroupInviteCard } from '../group-invite'
 import { PostPreviewCard } from '../post-preview'
+import { StatsShareCard } from '../stats-share'
 import { ChatImageViewer } from './image-viewer'
 
 /** A message made only of emojis is shown as a large sticker. */
@@ -19,6 +23,7 @@ const stickerPattern = /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u
 export function messagePreview(m: Pick<Message, 'text' | 'kind' | 'fileName' | 'poll'>): string {
   const kind = m.kind ?? 'text'
   const text = m.text?.trim()
+  if (decodeStatsToken(text)) return 'Estatísticas partilhadas'
   if (kind === 'image') return text || 'Foto'
   if (kind === 'audio') return 'Mensagem de voz'
   if (kind === 'document') return m.fileName ? `Documento · ${m.fileName}` : 'Documento'
@@ -131,6 +136,8 @@ export function MessageBubble({
 }) {
   const kind = message.kind ?? 'text'
   const isMedia = kind === 'image'
+  const fromWorldAi = message.uid === WORLDAI_UID
+  const sharedStats = decodeStatsToken(message.text)
   const bubbleRef = useRef<HTMLDivElement>(null)
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pressStart = useRef<{ x: number; y: number } | null>(null)
@@ -151,7 +158,7 @@ export function MessageBubble({
     if (s.type === 'group' && !linkIds.includes(s.groupId)) linkIds.push(s.groupId)
     if (s.type === 'post' && !postIds.includes(s.postId)) postIds.push(s.postId)
   }
-  const plainText = segments.map((s) => (s.type === 'text' ? s.value : '')).join('').trim()
+  const plainText = sharedStats ? '' : segments.map((s) => (s.type === 'text' ? s.value : '')).join('').trim()
   const stickerOnly = plainText.length > 0 && plainText.length <= 12 && stickerPattern.test(plainText)
 
   const grouped = new Map<string, { count: number; mine: boolean }>()
@@ -211,7 +218,17 @@ export function MessageBubble({
       <div className={cn('flex items-end gap-2', mine ? 'justify-end' : 'justify-start', showAuthor ? 'mt-3' : 'mt-0.5')}>
         {!mine && (
           <span className="flex w-7 shrink-0 items-end justify-center">
-            {tail && <Avatar user={author} size={28} />}
+            {tail &&
+              (fromWorldAi ? (
+                <span className="relative">
+                  <AssistantMark className="size-7 rounded-full" iconClassName="size-4" />
+                  <span className="absolute -bottom-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-background">
+                    <VerifiedBadge className="size-3" />
+                  </span>
+                </span>
+              ) : (
+                <Avatar user={author} size={28} />
+              ))}
           </span>
         )}
         <div className={cn('flex min-w-0 max-w-[82%] flex-col sm:max-w-[70%]', mine ? 'items-end' : 'items-start')}>
@@ -252,11 +269,21 @@ export function MessageBubble({
             className={cn(
               'flex w-fit max-w-full flex-col gap-1 shadow-sm select-none sm:select-auto',
               isMedia ? 'rounded-[22px] p-1.5' : 'rounded-[22px] px-3.5 py-2',
-              mine ? 'bubble-mine' : 'bg-muted text-foreground',
+              mine
+                ? 'bubble-mine'
+                : fromWorldAi
+                  ? 'border border-primary/25 bg-primary/[0.06] text-foreground'
+                  : 'bg-muted text-foreground',
               tail && (mine ? 'rounded-br-[7px]' : 'rounded-bl-[7px]'),
             )}
           >
-            {!mine && showAuthor && author?.username && (
+            {!mine && showAuthor && fromWorldAi && (
+              <span className="flex items-center gap-1 px-0.5 text-[11px] font-bold text-primary">
+                {WORLDAI_NAME}
+                <VerifiedBadge className="size-3.5" />
+              </span>
+            )}
+            {!mine && showAuthor && !fromWorldAi && author?.username && (
               <span className="px-0.5 text-[11px] font-bold text-primary">{author.username}</span>
             )}
 
@@ -321,6 +348,12 @@ export function MessageBubble({
             {kind === 'poll' && message.poll && (
               <div className="px-1 pb-0.5 pt-1">
                 <PollMessage message={message} votes={pollVotes ?? null} myUid={myUid} mine={mine} canVote={canVote} onVote={onVote} />
+              </div>
+            )}
+
+            {sharedStats && kind !== 'poll' && (
+              <div className="py-0.5">
+                <StatsShareCard stats={sharedStats} username={author?.username} className="w-[250px]" />
               </div>
             )}
 

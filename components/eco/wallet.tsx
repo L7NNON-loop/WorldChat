@@ -58,6 +58,7 @@ import { Avatar, UserName } from './avatar'
 import { EmptyState, Modal, Processing, Spinner } from './modal'
 import { PostThumb } from './post-thumb'
 import { PublishStatsModal } from './publish-stats-modal'
+import { StatsShareModal } from './stats-share'
 
 type Tab = 'resumo' | 'estatisticas' | 'programa' | 'historico'
 
@@ -83,6 +84,7 @@ export function WalletView() {
   const [tab, setTab] = useState<Tab>('resumo')
   const [open, setOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [shareStatsOpen, setShareStatsOpen] = useState(false)
   const [link, setLink] = useState('')
   const [requesting, setRequesting] = useState(false)
 
@@ -429,15 +431,24 @@ export function WalletView() {
 
       {tab === 'estatisticas' && (
         <>
-          <section className="flex items-center justify-between gap-3">
+          <section className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-semibold">As suas estatísticas</h2>
-            <button
-              type="button"
-              onClick={() => setStatsOpen(true)}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-            >
-              <TrendingUp className="size-4" aria-hidden /> Publicar estatísticas
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShareStatsOpen(true)}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-xs font-semibold transition hover:border-primary/40 hover:text-primary"
+              >
+                <Share2 className="size-3.5" aria-hidden /> Partilhar
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatsOpen(true)}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+              >
+                <TrendingUp className="size-4" aria-hidden /> Publicar estatísticas
+              </button>
+            </div>
           </section>
           <section className="grid grid-cols-3 gap-3 text-center">
             <Stat label="Visualizações" value={formatCount(totalViewsAll)} />
@@ -674,6 +685,12 @@ export function WalletView() {
         open={statsOpen}
         onClose={() => setStatsOpen(false)}
         values={{ views: totalViewsAll, likes: totalLikes, comments: totalComments, followers, posts: balance.mine.length }}
+      />
+      <StatsShareModal
+        open={shareStatsOpen}
+        onClose={() => setShareStatsOpen(false)}
+        stats={{ views: totalViewsAll, likes: totalLikes, comments: totalComments, followers, posts: balance.mine.length }}
+        username={profile.username}
       />
       <WithdrawModal open={open} onClose={() => setOpen(false)} available={balance.available} saved={savedMethod} />
     </div>

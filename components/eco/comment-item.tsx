@@ -7,11 +7,13 @@ import { CornerDownRight, Heart, Reply, Trash2 } from 'lucide-react'
 import { toggleCommentLike } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import { timeAgo } from '@/lib/constants'
+import { decodeStatsToken } from '@/lib/stats-share'
 import { useRtdb, useUser } from '@/lib/hooks'
 import type { Comment, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
 import { FollowPill } from './follow-button'
+import { StatsShareCard } from './stats-share'
 
 /** Renders plain text with clickable #hashtags and @mentions. */
 export function MentionText({ text }: { text: string }) {
@@ -96,6 +98,7 @@ export function CommentRow({
 }) {
   const { user: author } = useUser(comment.uid)
   const { user: repliedTo } = useUser(comment.replyTo ? (comment.replyToUid ?? null) : null)
+  const sharedStats = decodeStatsToken(comment.text)
   const href = `/u/${author?.username ?? ''}`
 
   return (
@@ -131,7 +134,12 @@ export function CommentRow({
               </Link>
             </p>
           )}
-          {comment.text && (
+          {comment.text && sharedStats && (
+            <div className="mt-1.5">
+              <StatsShareCard stats={sharedStats} username={author?.username} className="w-full max-w-[270px]" />
+            </div>
+          )}
+          {comment.text && !sharedStats && (
             <p className="mt-0.5 whitespace-pre-line break-words text-[13px] leading-relaxed text-foreground/90">
               <MentionText text={comment.text} />
             </p>

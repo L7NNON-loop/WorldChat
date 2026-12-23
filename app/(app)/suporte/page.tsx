@@ -44,8 +44,8 @@ export default function SupportPage() {
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-2xl font-bold">Suporte</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Fale com o Assistente WorldChat para respostas imediatas sobre a conta, a carteira, publicações e a aplicação — ou abra um
-          pedido para a equipa.
+          Fale com a WorldAI, a assistente verificada, para respostas imediatas sobre a conta, a carteira, publicações, cálculos
+          ou qualquer outra pergunta — ou abra um pedido para a equipa.
         </p>
       </header>
 
@@ -62,7 +62,7 @@ export default function SupportPage() {
             tab === 'assistant' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          <MessageSquareText className="size-4" aria-hidden /> Assistente IA
+          <MessageSquareText className="size-4" aria-hidden /> WorldAI
         </button>
         <button
           type="button"

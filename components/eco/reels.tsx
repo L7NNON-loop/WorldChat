@@ -433,33 +433,60 @@ function Reel({
           />
         )}
 
-        {/* Yellow watch counter: only on other creators' reels, fills with playback and pays when it ends. */}
+        {/* Coin counter like a short-video reward badge: the gold ring fills as the reel plays. */}
         {active && eligible && (
           <div
-            className="pointer-events-none absolute left-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 overflow-hidden rounded-2xl bg-reward/95 py-1.5 pl-1.5 pr-3 text-reward-foreground shadow-[0_10px_30px_-10px_rgba(250,204,21,0.85)]"
+            className="pointer-events-none absolute left-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 flex flex-col items-center gap-1.5"
             role="status"
+            title={
+              claimedAmount > 0
+                ? `Ganhou ${claimedAmount} MT por este reel`
+                : `${paused ? 'Em pausa' : 'A contar'} · 0:${String(elapsed).padStart(2, '0')} para ganhar ${WATCH_REWARD_MT} MT`
+            }
             aria-label={
               claimedAmount > 0
                 ? `Ganhou ${claimedAmount} MT por este reel`
                 : `A contar para ganhar ${WATCH_REWARD_MT} MT ao concluir`
             }
           >
-            <span className="relative flex size-7 items-center justify-center rounded-full bg-reward-foreground/10">
-              <Coins className="size-4" aria-hidden />
-            </span>
-            <span className="flex flex-col leading-none">
-              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.12em] opacity-65">
-                {claimedAmount > 0 ? 'Ganho' : paused ? 'Em pausa' : 'A contar'}
-              </span>
-              <span className="mt-0.5 text-[12.5px] font-extrabold tabular-nums">
-                {claimedAmount > 0 ? `+${claimedAmount} MT` : `0:${String(elapsed).padStart(2, '0')} · +${WATCH_REWARD_MT} MT`}
-              </span>
-            </span>
-            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-reward-foreground/15" aria-hidden>
+            <span className="relative block size-[52px] drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]">
+              <svg viewBox="0 0 52 52" className="size-full -rotate-90" aria-hidden>
+                <circle cx="26" cy="26" r="22" fill="none" strokeWidth="4" className="stroke-background/25" />
+                <circle
+                  cx="26"
+                  cy="26"
+                  r="22"
+                  fill="none"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  className="stroke-reward transition-[stroke-dashoffset] duration-200 ease-linear"
+                  strokeDasharray={2 * Math.PI * 22}
+                  strokeDashoffset={2 * Math.PI * 22 * (1 - Math.min(100, Math.max(0, claimedAmount > 0 ? 100 : progress)) / 100)}
+                />
+              </svg>
               <span
-                className="block h-full bg-reward-foreground transition-[width] duration-200 ease-linear"
-                style={{ width: `${progress}%` }}
-              />
+                className={cn(
+                  'absolute inset-[7px] flex items-center justify-center rounded-full bg-gradient-to-br from-reward via-reward to-warning text-reward-foreground shadow-inner ring-1 ring-reward-foreground/25',
+                  claimedAmount > 0 && 'animate-reaction-in',
+                )}
+              >
+                <Coins className="size-[21px]" strokeWidth={2.4} aria-hidden />
+              </span>
+              {paused && claimedAmount <= 0 && (
+                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-foreground/45">
+                  <Play className="size-4 translate-x-px fill-background text-background" aria-hidden />
+                </span>
+              )}
+            </span>
+            <span
+              className={cn(
+                'rounded-full px-1.5 py-0.5 text-[8.5px] font-extrabold leading-none tracking-tight shadow-sm ring-1 backdrop-blur transition',
+                claimedAmount > 0
+                  ? 'bg-reward text-reward-foreground ring-reward/50'
+                  : 'bg-foreground/75 text-reward ring-background/20',
+              )}
+            >
+              {claimedAmount > 0 ? `+${claimedAmount} MT` : `+${WATCH_REWARD_MT} MT`}
             </span>
           </div>
         )}

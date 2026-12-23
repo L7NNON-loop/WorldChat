@@ -45,7 +45,7 @@ export const useComposer = () => useContext(ComposerContext)
 const NAV = [
   { href: '/', label: 'Início', icon: Home },
   { href: '/explorar', label: 'Explorar', icon: Compass },
-  { href: '/assistente', label: 'Assistente', icon: Sparkles },
+  { href: '/assistente', label: 'WorldAI', icon: Sparkles },
   { href: '/reels', label: 'Reels', icon: Clapperboard },
   { href: '/mensagens', label: 'Mensagens', icon: MessageCircle },
   { href: '/notificacoes', label: 'Notificações', icon: Bell },
@@ -173,6 +173,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname.startsWith('/assistente') ||
     /^\/mensagens\/.+/.test(pathname)
   const openComposer = (mode: ComposerMode = 'post') => {
+    // While watching reels, the big plus opens the dedicated reel publishing screen.
+    if (mode === 'post' && pathname.startsWith('/reels')) {
+      router.push('/criar?tipo=reel')
+      return
+    }
     if (mode === 'story') {
       router.push('/criar?tipo=story')
       return
@@ -285,7 +290,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href="/assistente"
                 className="flex size-9 items-center justify-center rounded-full border border-primary/25 bg-primary/[0.07] shadow-sm transition active:scale-95"
-                aria-label="Assistente WorldChat"
+                aria-label="WorldAI · assistente verificada"
               >
                 <AssistantMark className="size-8 rounded-full" iconClassName="size-[18px]" />
               </Link>
@@ -345,7 +350,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => openComposer('post')}
-              aria-label="Escolher da galeria para publicar"
+              aria-label={pathname.startsWith('/reels') ? 'Publicar reel' : 'Escolher da galeria para publicar'}
               className="flex size-12 shrink-0 items-center justify-center rounded-full brand-gradient text-primary-foreground shadow-lg shadow-primary/30 transition hover:brightness-105 active:scale-95"
             >
               <Plus className="size-6" strokeWidth={2.4} />

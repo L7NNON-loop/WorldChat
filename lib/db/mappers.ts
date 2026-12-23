@@ -17,6 +17,7 @@ import type {
   VerificationOrder,
   Withdrawal,
 } from '@/lib/types'
+import { decodeStatsToken } from '@/lib/stats-share'
 
 /** Shape returned by PostgREST rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -123,7 +124,9 @@ export function chatFromRow(r: Row, members: Row[] = []): Chat {
     members: memberMap,
     createdBy: r.created_by,
     ...(num(r.created_at) !== undefined ? { createdAt: num(r.created_at) } : {}),
-    lastMessage: r.last_message ?? '',
+    lastMessage: decodeStatsToken(r.last_message)
+      ? 'Estatísticas partilhadas'
+      : (r.last_message ?? ''),
     ...(r.last_message_kind ? { lastMessageKind: r.last_message_kind } : {}),
     ...(r.last_sender ? { lastSender: r.last_sender } : {}),
     updatedAt: Number(r.updated_at ?? 0),

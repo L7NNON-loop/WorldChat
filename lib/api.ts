@@ -3,6 +3,7 @@
 import { getSupabase } from './supabase/client'
 import { COMMENT_GIFS } from './gif-library'
 import { clearRtdbCache } from './hooks'
+import { decodeStatsToken } from './stats-share'
 import { requestPush } from './push-client'
 import { adOrderFromRow, type Row } from './db/mappers'
 import {
@@ -623,13 +624,14 @@ export async function addComment(postId: string, uid: string, text: string, opts
   })
   raise(error)
 
-  const excerpt = clean ? clean.slice(0, 120) : 'Enviou um GIF'
+  const sharedStats = decodeStatsToken(clean)
+  const excerpt = sharedStats ? 'Partilhou as estatísticas da conta' : clean ? clean.slice(0, 120) : 'Enviou um GIF'
   const notified = new Set<string>()
   if (replyToUid) {
     notified.add(replyToUid)
     await pushNotification(replyToUid, { type: 'comment_reply', actorUid: uid, postId, commentId: id, text: excerpt })
   }
-  const mentioned = clean ? await resolveMentionUids(clean, uid).catch(() => []) : []
+  const mentioned = clean && !sharedStats ? await resolveMentionUids(clean, uid).catch(() => []) : []
   for (const target of mentioned) {
     if (notified.has(target)) continue
     notified.add(target)
@@ -810,6 +812,7 @@ export const setMessageReaction = async (chatId: string, messageId: string, _uid
 export function messagePreview(input: MessageInput): string {
   const kind: MessageKind = input.kind ?? 'text'
   const caption = (input.text ?? '').trim()
+  if (decodeStatsToken(caption)) return 'Estatísticas partilhadas'
   if (kind === 'image') return (caption ? `Foto · ${caption}` : 'Foto').slice(0, 80)
   if (kind === 'audio') return 'Mensagem de voz'
   if (kind === 'document') return `Documento · ${input.fileName ?? 'ficheiro'}`.slice(0, 80)

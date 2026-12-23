@@ -1,13 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { toast } from 'sonner'
 import { BarChart3, Camera, FileText, Image as ImageIcon, Mic, Plus, Send, Smile, Square, X } from 'lucide-react'
 import { sendMessage, setRecording, setTyping } from '@/lib/api'
 import { formatDuration, formatFileSize } from '@/lib/constants'
+import { useAllUsers } from '@/lib/hooks'
+import { getSupabase } from '@/lib/supabase/client'
 import type { Message } from '@/lib/types'
 import { uploadMedia } from '@/lib/upload'
 import { cn } from '@/lib/utils'
+import { WORLDAI_NAME, WORLDAI_UID, mentionsWorldAi } from '@/lib/worldai'
+import { AssistantMark } from '../assistant-icon'
+import { Avatar, VerifiedBadge } from '../avatar'
 import { CameraCapture } from '../camera-capture'
 import { Modal } from '../modal'
 import { messagePreview } from './message-bubble'
@@ -21,6 +26,25 @@ const DOC_ACCEPT =
 const MAX_VOICE_MS = 5 * 60 * 1000
 
 const STICKERS = ['😂', '❤️', '🔥', '🥰', '😍', '👏', '🙌', '😎', '🤩', '😭', '😮', '🤔', '🥳', '💯', '✨', '🌱', '🌍', '💚']
+
+type MentionState = { start: number; caret: number; query: string }
+type MentionOption = { uid: string; handle: string; name: string; bot?: boolean }
+
+function mentionAt(value: string, caret: number): MentionState | null {
+  const before = value.slice(0, caret)
+  const match = before.match(/(^|[^\p{L}\p{N}._-])@([\p{L}\p{N}._-]*)$/u)
+  if (!match) return null
+  return { start: caret - match[2].length - 1, caret, query: match[2] }
+}
+
+async function accessToken(): Promise<string | null> {
+  try {
+    const { data } = await getSupabase().auth.getSession()
+    return data.session?.access_token ?? null
+  } catch {
+    return null
+  }
+}
 
 export function ChatComposer({
   chatId,
@@ -51,7 +75,12 @@ export function ChatComposer({
   const [pollOpen, setPollOpen] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [sending, setSending] = useState(false)
+  const [mention, setMention] = useState<MentionState | null>(null)
+  const [mentionIndex, setMentionIndex] = useState(0)
+  const [aiBusy, setAiBusy] = useState(false)
+  const { users } = useAllUsers()
 
+  const textInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
   const docInput = useRef<HTMLInputElement>(null)
   const captureInput = useRef<HTMLInputElement>(null)
@@ -112,11 +141,94 @@ export function ChatComposer({
     )
   }
 
-  function onText(v: string) {
+  function onText(v: string, caret = v.length) {
     setText(v)
+    setMention(mentionAt(v, caret))
+    setMentionIndex(0)
     setTyping(chatId, uid, true)
     clearTimeout(typingTimer.current)
     typingTimer.current = setTimeout(() => setTyping(chatId, uid, false), 2000)
+  }
+
+  const query = mention?.query.toLowerCase() ?? ''
+  const mentionOptions: MentionOption[] = []
+  if (mention) {
+    if (!query || 'worldai'.includes(query) || 'world ai'.includes(query)) {
+      mentionOptions.push({ uid: WORLDAI_UID, handle: WORLDAI_NAME, name: 'Assistente verificada · responde a tudo', bot: true })
+    }
+    for (const member of members) {
+      if (member === uid || member === WORLDAI_UID) continue
+      const profile = users[member]
+      const handle = profile?.username?.trim()
+      if (!handle) continue
+      const matches =
+        !query ||
+        handle.toLowerCase().includes(query) ||
+        (profile?.name ?? '').toLowerCase().includes(query)
+      if (matches) mentionOptions.push({ uid: member, handle, name: profile?.name ?? '' })
+      if (mentionOptions.length >= 6) break
+    }
+  }
+  const shownMentions = mentionOptions.slice(0, 6)
+  const mentionOpen = Boolean(mention) && shownMentions.length > 0
+  const activeMention = shownMentions[Math.min(mentionIndex, shownMentions.length - 1)]
+
+  function pickMention(option: MentionOption) {
+    if (!mention) return
+    const inserted = `@${option.handle} `
+    const next = `${text.slice(0, mention.start)}${inserted}${text.slice(mention.caret)}`
+    const caret = mention.start + inserted.length
+    setMention(null)
+    onText(next, caret)
+    requestAnimationFrame(() => {
+      const input = textInput.current
+      if (!input) return
+      input.focus()
+      input.setSelectionRange(caret, caret)
+    })
+  }
+
+  function handleComposerKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
+    // Enter only confirms an IME composition in CJK keyboards; never submit or pick while composing.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      if (e.key === 'Enter') e.preventDefault()
+      return
+    }
+    if (!mentionOpen) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setMentionIndex((index) => (index + 1) % shownMentions.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setMentionIndex((index) => (index - 1 + shownMentions.length) % shownMentions.length)
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault()
+      if (activeMention) pickMention(activeMention)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setMention(null)
+    }
+  }
+
+  async function askWorldAi(question: string) {
+    setAiBusy(true)
+    try {
+      const token = await accessToken()
+      const res = await fetch('/api/assistant/mention', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ chatId, text: question }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { message?: string }
+      if (!res.ok) toast.error(data.message || 'A WorldAI não conseguiu responder agora.')
+    } catch {
+      toast.error('A WorldAI não conseguiu responder agora. Verifique a ligação.')
+    } finally {
+      setAiBusy(false)
+    }
   }
 
   function pickImage(f?: File) {
@@ -223,12 +335,15 @@ export function ChatComposer({
     if (pending) return sendPending()
     const clean = text.trim()
     if (!clean) return
+    const asksWorldAi = mentionsWorldAi(clean)
     setText('')
+    setMention(null)
     setTyping(chatId, uid, false)
     setSending(true)
     try {
       await sendMessage(chatId, uid, { text: clean, replyTo: replyPayload }, members)
       onCancelReply?.()
+      if (asksWorldAi) void askWorldAi(clean)
     } catch {
       toast.error('Não foi possível enviar. Verifique a ligação.')
       setText(clean)
@@ -455,6 +570,61 @@ export function ChatComposer({
             </div>
           </>
         )}
+        {mentionOpen && (
+          <div
+            className="absolute bottom-full left-3 right-3 z-30 mb-2 overflow-hidden rounded-2xl border bg-card p-1.5 shadow-2xl sm:left-4 sm:right-4"
+            role="listbox"
+            aria-label="Mencionar alguém"
+          >
+            <p className="px-2.5 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              Mencionar
+            </p>
+            {shownMentions.map((option, index) => {
+              const active = index === Math.min(mentionIndex, shownMentions.length - 1)
+              const profile = option.bot ? null : users[option.uid]
+              return (
+                <button
+                  key={option.uid}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setMentionIndex(index)}
+                  onClick={() => pickMention(option)}
+                  className={cn(
+                    'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition',
+                    active ? 'bg-primary/10' : 'hover:bg-muted/70',
+                  )}
+                >
+                  {option.bot ? (
+                    <span className="relative">
+                      <AssistantMark className="size-9 rounded-full" iconClassName="size-5" />
+                      <span className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-card">
+                        <VerifiedBadge className="size-4" />
+                      </span>
+                    </span>
+                  ) : (
+                    <Avatar user={profile} size={36} />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-sm font-bold leading-tight">
+                      @{option.handle}
+                      {option.bot && <VerifiedBadge className="size-3.5" />}
+                    </span>
+                    <span className={cn('mt-0.5 block truncate text-[11px]', option.bot ? 'text-primary' : 'text-muted-foreground')}>
+                      {option.bot ? option.name : option.name || 'Membro da conversa'}
+                    </span>
+                  </span>
+                  <span className="hidden shrink-0 rounded-md border bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground sm:inline">
+                    {active ? 'Enter' : ''}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-2xl border-l-[3px] border-primary bg-muted/60 py-1.5 pl-3 pr-1.5">
             <div className="min-w-0 flex-1">
@@ -521,16 +691,28 @@ export function ChatComposer({
             Mensagem
           </label>
           <input
+            ref={textInput}
             id={`msg-${chatId}`}
             value={text}
-            onChange={(e) => onText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault()
+            onChange={(e) => {
+              const input = e.currentTarget
+              onText(input.value, input.selectionStart ?? input.value.length)
             }}
-            placeholder={pending?.kind === 'image' ? 'Legenda (opcional)...' : 'Mensagem...'}
+            onKeyDown={handleComposerKeyDown}
+            onClick={(e) => onText(e.currentTarget.value, e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
+            onBlur={() => setMention(null)}
+            placeholder={
+              pending?.kind === 'image'
+                ? 'Legenda (opcional)...'
+                : mentionOpen
+                  ? 'Escolha quem mencionar…'
+                  : 'Mensagem...'
+            }
             className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground"
             maxLength={2000}
             autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={mentionOpen}
           />
 
           {text.trim() || pending ? (
@@ -634,6 +816,26 @@ export function ChatComposer({
             </button>
           </div>
         </form>
+
+        {aiBusy && (
+          <div className="mt-2 flex items-center gap-2 px-1 text-[11px] font-medium text-muted-foreground" role="status" aria-live="polite">
+            <AssistantMark className="size-5 rounded-full" iconClassName="size-3" />
+            <span className="flex items-center gap-1 font-bold text-foreground">
+              {WORLDAI_NAME}
+              <VerifiedBadge className="size-3" />
+            </span>
+            <span>está a pensar</span>
+            <span className="flex items-center gap-0.5" aria-hidden>
+              {[0, 1, 2].map((dot) => (
+                <span
+                  key={dot}
+                  className="size-1 animate-typing-dot rounded-full bg-primary"
+                  style={{ animationDelay: `${dot * 0.16}s` }}
+                />
+              ))}
+            </span>
+          </div>
+        )}
 
         <input
           ref={imageInput}

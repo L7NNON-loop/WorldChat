@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Assistente WorldChat',
-  description: 'Fale com o Assistente WorldChat: respostas imediatas sobre a conta, carteira, publicações, reels e aplicação.',
+  title: 'WorldAI · Assistente verificada',
+  description: 'Fale com a WorldAI, a assistente verificada da WorldChat: respostas sobre a conta, carteira, reels, cálculos e qualquer outra pergunta.',
 }
 
 export default function AssistantLayout({ children }: { children: React.ReactNode }) {
