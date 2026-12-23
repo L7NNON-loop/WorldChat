@@ -1258,6 +1258,10 @@ export const adminRejectOrder = async (
 export const adminRemoveUser = (uid: string) =>
   authedJson<{ ok: boolean }>('/api/admin/remove-user', { method: 'POST', body: { uid } })
 
+/** Admin-only: creates a one-time password recovery link to hand to someone directly. */
+export const adminCreateRecoveryLink = (uid: string) =>
+  authedJson<{ link: string; email: string }>('/api/admin/recovery-link', { method: 'POST', body: { uid } })
+
 /** Publishes the one-time maintenance dialog shown to every account on its next visit. */
 export const adminSetMaintenanceAlert = async (text: string) => {
   const clean = text.trim().slice(0, 400)
