@@ -3,13 +3,14 @@
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { BadgeCheck, Ban, BellRing, Coins, ExternalLink, Eye, FileText, Megaphone, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound } from 'lucide-react'
+import { BadgeCheck, Ban, BellRing, Check, Coins, Copy, ExternalLink, Eye, FileText, KeyRound, Megaphone, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { TicketCard } from '@/app/(app)/suporte/page'
 import {
   adminApproveAd,
   adminApproveVerification,
   adminBoostPost,
   adminClearSuspension,
+  adminCreateRecoveryLink,
   adminDecideIdentityCheck,
   adminDeletePost,
   adminGrantBonus,
@@ -643,6 +644,44 @@ function UserDetailsDialog({
   const friends = useCount(`friends/${u.uid}`)
   const { posts } = usePosts()
   const postCount = posts.filter((p) => p.uid === u.uid).length
+  const [recoveryLink, setRecoveryLink] = useState('')
+  const [recoveryBusy, setRecoveryBusy] = useState(false)
+  const [recoveryCopied, setRecoveryCopied] = useState(false)
+
+  async function createRecoveryLink() {
+    if (recoveryBusy) return
+    setRecoveryBusy(true)
+    setRecoveryCopied(false)
+    try {
+      const { link } = await adminCreateRecoveryLink(u.uid)
+      setRecoveryLink(link)
+    } catch (err) {
+      toast.error((err as Error).message || 'Não foi possível gerar o link de recuperação.')
+    } finally {
+      setRecoveryBusy(false)
+    }
+  }
+
+  async function copyRecoveryLink() {
+    if (!recoveryLink) return
+    try {
+      await navigator.clipboard.writeText(recoveryLink)
+      setRecoveryCopied(true)
+      toast.success('Link copiado.')
+      return
+    } catch {
+      /* clipboard may be blocked inside embeds, fall back to selecting the field below */
+    }
+    const field = document.getElementById('admin-recovery-link') as HTMLTextAreaElement | null
+    if (field) {
+      field.focus()
+      field.select()
+      const copied = document.execCommand?.('copy')
+      setRecoveryCopied(Boolean(copied))
+      if (copied) toast.success('Link copiado.')
+    }
+  }
+
   const rows: [string, string][] = [
     ['ID da conta', u.uid],
     ['Email', u.email || '—'],
@@ -675,6 +714,61 @@ function UserDetailsDialog({
             </div>
           ))}
         </dl>
+        {!isOfficialAccount(u) && (
+          <div className="flex flex-col gap-2.5 rounded-2xl border bg-muted/40 p-3.5">
+            <p className="flex items-center gap-1.5 text-xs font-bold">
+              <KeyRound className="size-3.5 text-primary" aria-hidden /> Ajuda de início de sessão
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Se a pessoa não consegue receber o email de recuperação, gere uma ligação para definir uma nova
+              palavra-passe e envie-a por WhatsApp, SMS ou outro meio. A ligação funciona uma única vez e expira em
+              cerca de uma hora.
+            </p>
+            {recoveryLink ? (
+              <>
+                <textarea
+                  id="admin-recovery-link"
+                  readOnly
+                  rows={3}
+                  value={recoveryLink}
+                  aria-label={`Link de recuperação de @${u.username || u.name}`}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full resize-none break-all rounded-xl border bg-background p-2.5 text-[11px] leading-relaxed outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={copyRecoveryLink}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition hover:bg-foreground/90"
+                  >
+                    {recoveryCopied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {recoveryCopied ? 'Copiado' : 'Copiar link'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={recoveryBusy}
+                    onClick={createRecoveryLink}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition hover:bg-muted disabled:opacity-50"
+                  >
+                    {recoveryBusy ? 'A gerar...' : 'Gerar novo link'}
+                  </button>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Não abra a ligação neste dispositivo: ela só pode ser usada uma vez e é para a pessoa.
+                </p>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={recoveryBusy}
+                onClick={createRecoveryLink}
+                className="inline-flex h-9 items-center gap-1.5 self-start rounded-full border px-4 text-xs font-bold transition hover:bg-muted disabled:opacity-50"
+              >
+                <KeyRound className="size-3.5" aria-hidden /> {recoveryBusy ? 'A gerar...' : 'Gerar link de recuperação'}
+              </button>
+            )}
+          </div>
+        )}
         {!isOfficialAccount(u) && (
           <div className="flex flex-wrap gap-2">
             {!u.suspended && (

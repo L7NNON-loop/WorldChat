@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     {
       code: 'auth/reset-unavailable',
       message:
-        'Não foi possível enviar o email de recuperação agora. Tente novamente dentro de alguns minutos ou fale com o suporte.',
+        'Não foi possível enviar o email de recuperação agora. Tente novamente mais tarde ou fale com o suporte para receber um link de recuperação.',
     },
     { status: 502 },
   )
