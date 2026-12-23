@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context'
 import { timeAgo } from '@/lib/constants'
 import { decodeStatsToken } from '@/lib/stats-share'
 import { useRtdb, useUser } from '@/lib/hooks'
+import { isWorldAiUid } from '@/lib/worldai'
 import type { Comment, UserProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Avatar, UserName } from './avatar'
@@ -112,7 +113,12 @@ export function CommentRow({
             <Link href={href} className="min-w-0">
               <UserName user={author} className="text-[13px]" />
             </Link>
-            {!parentAuthor && <FollowPill target={author} />}
+            {isWorldAiUid(comment.uid) && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-primary">
+                IA
+              </span>
+            )}
+            {!parentAuthor && !isWorldAiUid(comment.uid) && <FollowPill target={author} />}
             <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{timeAgo(comment.createdAt)}</span>
             {canDelete && (
               <button

@@ -99,8 +99,16 @@ export function usePostSocial(post: Post) {
     .map(([k]) => REACTIONS.find((r) => r.key === k))
     .filter(Boolean) as (typeof REACTIONS)[number][]
   const likeTotal = Object.keys(likes ?? {}).length
-  const react = (next: string | null) => user && setReaction(post.id, user.uid, mine, next).catch(() => toast.error('Sem ligação.'))
-  const save = () => user && toggleSave(user.uid, post.id, Boolean(saved))
+  const react = (next: string | null) =>
+    user &&
+    setReaction(post.id, user.uid, mine, next).catch(() =>
+      toast.error('Não foi possível registar a reação. Tente novamente.'),
+    )
+  const save = () =>
+    user &&
+    toggleSave(user.uid, post.id, Boolean(saved)).catch(() =>
+      toast.error('Não foi possível guardar a publicação. Tente novamente.'),
+    )
   return { mine, top, likeTotal, react, saved: Boolean(saved), save }
 }
 

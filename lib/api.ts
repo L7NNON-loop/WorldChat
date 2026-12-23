@@ -5,6 +5,7 @@ import { COMMENT_GIFS } from './gif-library'
 import { clearRtdbCache } from './hooks'
 import { decodeStatsToken } from './stats-share'
 import { requestPush } from './push-client'
+import { WORLDAI_UID } from './worldai'
 import { adOrderFromRow, type Row } from './db/mappers'
 import {
   MIN_WITHDRAW_MT,
@@ -587,8 +588,30 @@ export async function setReaction(postId: string, uid: string, current: string |
     raise(error)
     return
   }
-  const { error } = await sb().from('post_likes').upsert({ post_id: postId, uid, value: next }, { onConflict: 'post_id,uid' })
-  raise(error)
+  // Signed-in users may only update the `value` column, so an upsert (which rewrites every column)
+  // is rejected. Update the existing reaction first, and insert only when there is none yet.
+  const { data: updated, error: updateError } = await sb()
+    .from('post_likes')
+    .update({ value: next })
+    .eq('post_id', postId)
+    .eq('uid', uid)
+    .select('post_id')
+  raise(updateError)
+  if (updated && updated.length > 0) return
+
+  const { error: insertError } = await sb()
+    .from('post_likes')
+    .insert({ post_id: postId, uid, value: next, created_at: Date.now() })
+  if (!insertError) return
+  if (insertError.code !== '23505') raise(insertError)
+
+  // Another tab inserted the reaction first; apply the new value to that row.
+  const { error: retryError } = await sb()
+    .from('post_likes')
+    .update({ value: next })
+    .eq('post_id', postId)
+    .eq('uid', uid)
+  raise(retryError)
 }
 
 export async function addComment(postId: string, uid: string, text: string, opts?: { replyTo?: string; gif?: string }) {
@@ -633,7 +656,7 @@ export async function addComment(postId: string, uid: string, text: string, opts
   }
   const mentioned = clean && !sharedStats ? await resolveMentionUids(clean, uid).catch(() => []) : []
   for (const target of mentioned) {
-    if (notified.has(target)) continue
+    if (notified.has(target) || target === WORLDAI_UID) continue
     notified.add(target)
     await pushNotification(target, { type: 'mention', actorUid: uid, postId, commentId: id, text: excerpt })
   }
@@ -641,6 +664,7 @@ export async function addComment(postId: string, uid: string, text: string, opts
   if (authorUid && authorUid !== uid && !notified.has(authorUid)) {
     await pushNotification(authorUid, { type: 'comment', actorUid: uid, postId, commentId: id, text: excerpt })
   }
+  return id
 }
 
 export async function deleteComment(postId: string, commentId: string) {

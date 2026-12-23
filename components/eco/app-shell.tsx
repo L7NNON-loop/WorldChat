@@ -25,7 +25,6 @@ import { useConnection } from '@/lib/connection'
 import { supabaseConfigured } from '@/lib/config'
 import { useNotifications } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
-import { AssistantLauncher } from './assistant-launcher'
 import { AssistantMark } from './assistant-icon'
 import { Avatar } from './avatar'
 import { AuthScreen } from './auth-screen'
@@ -194,7 +193,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     <ComposerContext.Provider value={openComposer}>
       <NotificationWatcher />
       <PushSync />
-      <AssistantLauncher />
       <input
         ref={galleryInputRef}
         type="file"
