@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist } from 'next/font/google'
 import { ConnectionStatus } from '@/components/eco/connection-status'
 import { InstallDialog } from '@/components/eco/install-dialog'
 import { PwaRegister } from '@/components/eco/pwa-register'
+import { RecoveryRedirect } from '@/components/eco/recovery-redirect'
 import { AppToaster } from '@/components/eco/toast-host'
 import { AuthProvider } from '@/lib/auth-context'
 import { ConnectionProvider } from '@/lib/connection'
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider>
           <ConnectionProvider>
             <AuthProvider>{children}</AuthProvider>
+            <RecoveryRedirect />
             <ConnectionStatus />
             <InstallDialog />
           </ConnectionProvider>

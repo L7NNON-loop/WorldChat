@@ -5,11 +5,15 @@ import Link from 'next/link'
 import { Eye, Search, X } from 'lucide-react'
 import { Avatar, UserName } from '@/components/eco/avatar'
 import { PostThumb } from '@/components/eco/post-thumb'
+import { useAuth } from '@/lib/auth-context'
+import { useBlockedUsers } from '@/lib/blocks'
 import { CATEGORIES, formatCount, totalViews } from '@/lib/constants'
 import { useAllUsers, usePosts } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 
 export default function ExplorePage() {
+  const { user } = useAuth()
+  const { hidden } = useBlockedUsers(user?.uid)
   const { posts } = usePosts()
   const { users } = useAllUsers()
   const [q, setQ] = useState('')
@@ -22,11 +26,14 @@ export default function ExplorePage() {
 
   const term = q.trim().toLowerCase()
   const people = term && !term.startsWith('#')
-    ? Object.values(users).filter((u) => u.username?.includes(term) || u.name?.toLowerCase().includes(term)).slice(0, 8)
+    ? Object.values(users)
+        .filter((u) => !hidden.has(u.uid) && (u.username?.includes(term) || u.name?.toLowerCase().includes(term)))
+        .slice(0, 8)
     : []
   const grid = [...posts]
     .filter(
       (p) =>
+        !hidden.has(p.uid) &&
         (!cat || p.category === cat || users[p.uid]?.category === cat) &&
         (!term || (p.caption ?? '').toLowerCase().includes(term.replace(/^#/, ''))),
     )

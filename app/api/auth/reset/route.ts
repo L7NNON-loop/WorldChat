@@ -12,13 +12,10 @@ export const runtime = 'nodejs'
 const cooldowns = new Map<string, number>()
 const COOLDOWN_MS = 45_000
 
-async function recoveryTokenHash(email: string, redirectTo: string): Promise<string> {
+async function recoveryTokenHash(email: string): Promise<string> {
   try {
-    const { data } = await createAdminClient().auth.admin.generateLink({
-      type: 'recovery',
-      email,
-      options: { redirectTo },
-    })
+    // Only the hashed token is used, so no redirect allowlist is involved.
+    const { data } = await createAdminClient().auth.admin.generateLink({ type: 'recovery', email })
     return data?.properties?.hashed_token ?? ''
   } catch {
     return ''
@@ -65,7 +62,7 @@ export async function POST(request: Request) {
 
   // 1) Own mail provider, when configured, using a link we control end to end.
   if ((process.env.RESEND_API_KEY ?? '').trim()) {
-    tokenHash = await recoveryTokenHash(email, redirectTo)
+    tokenHash = await recoveryTokenHash(email)
     if (tokenHash && (await sendResetEmailViaProvider(email, linkFor(tokenHash)))) {
       return NextResponse.json({ email, channel: 'email' })
     }
@@ -79,7 +76,7 @@ export async function POST(request: Request) {
   // 3) Email delivery blocked (shared SMTP limits): reach the account's own devices via Web Push.
   if (resolved.uid) {
     try {
-      if (!tokenHash) tokenHash = await recoveryTokenHash(email, redirectTo)
+      if (!tokenHash) tokenHash = await recoveryTokenHash(email)
       if (tokenHash) {
         const sent = await sendPushToUid(resolved.uid, {
           kind: 'system',

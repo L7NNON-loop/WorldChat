@@ -156,8 +156,8 @@ export function PostActionsSheet({
       )
       onClose()
       router.push(`/mensagens/${chatId}`)
-    } catch {
-      toast.error('Sem ligação. Tente novamente.')
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Sem ligação. Tente novamente.')
     } finally {
       setBusy(false)
     }
