@@ -57,13 +57,19 @@ function invalidateSubscriptionCache() {
  * The mere presence of PushManager is not enough: without permission/subscription no
  * server push will ever arrive, so callers must fall back to local alerts.
  */
-export async function hasPushSubscription(): Promise<boolean> {
+export async function hasPushSubscription(uid?: string): Promise<boolean> {
   if (!pushSupported() || Notification.permission !== 'granted') return false
   if (subscriptionCache && Date.now() - subscriptionCache.at < 10_000) return subscriptionCache.value
   try {
     const registration = await navigator.serviceWorker.getRegistration('/')
     const subscription = registration ? await registration.pushManager.getSubscription() : null
-    const value = Boolean(subscription)
+    let value = Boolean(subscription)
+    if (value && subscription && uid) {
+      // A browser subscription only reaches this device when the server saved it for this account.
+      const id = await subscriptionId(subscription.endpoint)
+      const { data, error } = await getSupabase().from('push_subscriptions').select('id').eq('id', id).eq('uid', uid).maybeSingle()
+      value = !error && Boolean(data)
+    }
     subscriptionCache = { value, at: Date.now() }
     return value
   } catch {
@@ -99,20 +105,15 @@ export async function syncPushSubscription(uid: string): Promise<void> {
     const json = subscription.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return
     const id = await subscriptionId(json.endpoint)
-    await getSupabase()
-      .from('push_subscriptions')
-      .upsert(
-        {
-          id,
-          uid,
-          endpoint: json.endpoint,
-          p256dh: json.keys.p256dh,
-          auth_key: json.keys.auth,
-          created_at: Date.now(),
-          user_agent: (navigator.userAgent || '').slice(0, 160),
-        },
-        { onConflict: 'id' },
-      )
+    // The database validates the payload and binds the row to the signed-in account.
+    const { error } = await getSupabase().rpc('save_push_subscription', {
+      p_id: id,
+      p_endpoint: json.endpoint,
+      p_p256dh: json.keys.p256dh,
+      p_auth_key: json.keys.auth,
+      p_user_agent: (navigator.userAgent || '').slice(0, 160),
+    })
+    if (error) throw error
     invalidateSubscriptionCache()
   } catch {
     /* Push registration is best-effort; in-app alerts keep working without it. */

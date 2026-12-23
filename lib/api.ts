@@ -380,8 +380,9 @@ export async function toggleFollow(me: string, target: string, following: boolea
 /* ---------------- Friends (personal accounts) ---------------- */
 
 export const sendFriendRequest = async (me: string, target: string) => {
-  const { error } = await sb().from('friend_requests').upsert({ from_id: me, to_id: target, created_at: Date.now() }, { onConflict: 'from_id,to_id' })
-  raise(error)
+  // A pending request already exists when the primary key repeats; sending again is a no-op.
+  const { error } = await sb().from('friend_requests').insert({ from_id: me, to_id: target, created_at: Date.now() })
+  if (error && error.code !== '23505') raise(error)
 }
 
 export const cancelFriendRequest = async (me: string, target: string) => {
@@ -910,10 +911,10 @@ export async function sendMessage(chatId: string, uid: string, input: string | M
   return id
 }
 
-export const votePoll = async (chatId: string, messageId: string, uid: string, optionId: string) => {
-  const { error } = await sb()
-    .from('poll_votes')
-    .upsert({ chat_id: chatId, message_id: messageId, user_id: uid, option_id: optionId }, { onConflict: 'chat_id,message_id,user_id' })
+export const votePoll = async (chatId: string, messageId: string, _uid: string, optionId: string) => {
+  // The database validates membership and that the option belongs to the poll; a direct
+  // upsert is rejected because signed-in users may only update the option column.
+  const { error } = await sb().rpc('vote_poll', { p_chat: chatId, p_message: messageId, p_option: optionId })
   raise(error)
 }
 

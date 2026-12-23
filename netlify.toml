@@ -1,10 +1,18 @@
 [build]
   command = "pnpm build"
-  publish = ".next"
 
 [build.environment]
   NODE_VERSION = "22"
-  NPM_FLAGS = "--version"
+  NEXT_PUBLIC_SUPABASE_URL = "https://empvkezejihqvtbrnved.supabase.co"
+  NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVtcHZrZXplamlocXZ0YnJudmVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NzM3MTgsImV4cCI6MjExMzU0OTcxOH0.cv-l_7XpBlSKBz6oZnUxzRTx9AlvQHptLlyOrW1-KeU"
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_kKP_TCUe5qSx1BFkInAIUg_shgHbWxR"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# The service worker must never be served from a stale cache.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Service-Worker-Allowed = "/"

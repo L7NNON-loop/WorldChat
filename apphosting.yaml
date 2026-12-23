@@ -1,0 +1,58 @@
+# Firebase App Hosting configuration for WorldChat (Next.js 16 SSR).
+# Public values live here; secrets are stored in Secret Manager and referenced by name.
+runConfig:
+  cpu: 1
+  memoryMiB: 1024
+  minInstances: 0
+  maxInstances: 10
+  concurrency: 80
+
+env:
+  - variable: NEXT_PUBLIC_SUPABASE_URL
+    value: https://empvkezejihqvtbrnved.supabase.co
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPABASE_ANON_KEY
+    value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVtcHZrZXplamlocXZ0YnJudmVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NzM3MTgsImV4cCI6MjExMzU0OTcxOH0.cv-l_7XpBlSKBz6oZnUxzRTx9AlvQHptLlyOrW1-KeU
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    value: sb_publishable_kKP_TCUe5qSx1BFkInAIUg_shgHbWxR
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: SUPABASE_URL
+    value: https://empvkezejihqvtbrnved.supabase.co
+    availability:
+      - RUNTIME
+  # Create each secret once with: firebase apphosting:secrets:set <NOME>
+  - variable: SUPABASE_SERVICE_ROLE_KEY
+    secret: SUPABASE_SERVICE_ROLE_KEY
+    availability:
+      - RUNTIME
+  - variable: SUPABASE_JWT_SECRET
+    secret: SUPABASE_JWT_SECRET
+    availability:
+      - RUNTIME
+  - variable: privateKey
+    secret: privateKey
+    availability:
+      - RUNTIME
+  - variable: API_GEMINI_KEY
+    secret: API_GEMINI_KEY
+    availability:
+      - RUNTIME
+  - variable: API_GEMINI_KEY_2
+    secret: API_GEMINI_KEY_2
+    availability:
+      - RUNTIME
+  # Optional: set after the first deploy to the App Hosting URL or your custom domain.
+  # - variable: NEXT_PUBLIC_SITE_URL
+  #   value: https://seu-dominio
+  #   availability: [BUILD, RUNTIME]
+  # Optional: password recovery email through Resend.
+  # - variable: RESEND_API_KEY
+  #   secret: RESEND_API_KEY
+  #   availability: [RUNTIME]

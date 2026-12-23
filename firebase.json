@@ -3,6 +3,7 @@
     "source": ".",
     "ignore": [
       "firebase.json",
+      "apphosting.yaml",
       "**/.*",
       "**/node_modules/**"
     ],
@@ -10,6 +11,14 @@
       "region": "europe-west1",
       "minInstances": 0,
       "maxInstances": 10
-    }
+    },
+    "headers": [
+      {
+        "source": "/sw.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      }
+    ]
   }
 }

@@ -3,6 +3,7 @@ import { sendNotification, setVapidDetails } from 'web-push'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { VAPID_PUBLIC_KEY, VAPID_SUBJECT } from '@/lib/push-config'
+import { isStalePushError } from '@/lib/server/push-send'
 import { chatFromRow, notificationFromRow, postFromRow, storyFromRow, type Row } from '@/lib/db/mappers'
 import type { AppNotification } from '@/lib/types'
 
@@ -101,8 +102,7 @@ async function sendToUid(uid: string, payload: PushPayload): Promise<{ sent: num
         )
         sent += 1
       } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) {
+        if (isStalePushError(error)) {
           removed += 1
           await db().from('push_subscriptions').delete().eq('id', sub.id).eq('uid', uid).then(() => undefined, () => undefined)
         }
