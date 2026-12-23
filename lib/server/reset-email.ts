@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer'
+
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
 }
@@ -45,11 +47,48 @@ function resetTemplate(link: string) {
 </html>`
 }
 
-/**
- * Sends the recovery email through Resend when its key is configured on the server.
- * Returns false when no provider is available so the caller can try another channel.
- */
-export async function sendResetEmailViaProvider(to: string, link: string): Promise<boolean> {
+function gmailSettings() {
+  const user = (process.env.GMAIL_USER ?? '').trim()
+  const pass = (process.env.GMAIL_APP_PASSWORD ?? '').trim()
+  if (!user || !pass) return null
+  const port = Number((process.env.GMAIL_SMTP_PORT ?? '587').trim()) || 587
+  return { user, pass, port }
+}
+
+/** True when at least one server-side email provider (Gmail SMTP or Resend) is configured. */
+export function hasResetEmailProvider(): boolean {
+  return Boolean(gmailSettings() || (process.env.RESEND_API_KEY ?? '').trim())
+}
+
+async function sendViaGmail(to: string, link: string): Promise<boolean> {
+  const gmail = gmailSettings()
+  if (!gmail) return false
+  try {
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: gmail.port,
+      secure: gmail.port === 465,
+      requireTLS: gmail.port !== 465,
+      auth: { user: gmail.user, pass: gmail.pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    })
+    const info = await transporter.sendMail({
+      from: { name: (process.env.RESET_EMAIL_FROM_NAME ?? 'WorldChatAI').trim(), address: gmail.user },
+      to,
+      subject: 'Redefina a sua palavra-passe da WorldChat',
+      html: resetTemplate(link),
+      text: `Redefina a sua palavra-passe da WorldChat: ${link}`,
+    })
+    return info.accepted.length > 0
+  } catch (error) {
+    console.error('[v0] Gmail reset email failed:', (error as Error)?.message)
+    return false
+  }
+}
+
+async function sendViaResend(to: string, link: string): Promise<boolean> {
   const key = (process.env.RESEND_API_KEY ?? '').trim()
   if (!key) return false
   const from = (process.env.RESET_EMAIL_FROM ?? process.env.EMAIL_FROM ?? 'WorldChat <onboarding@resend.dev>').trim()
@@ -68,4 +107,13 @@ export async function sendResetEmailViaProvider(to: string, link: string): Promi
   } catch {
     return false
   }
+}
+
+/**
+ * Sends the recovery email through the configured provider (Gmail SMTP first, then Resend).
+ * Returns false when no provider is available or delivery fails so the caller can try another channel.
+ */
+export async function sendResetEmailViaProvider(to: string, link: string): Promise<boolean> {
+  if (await sendViaGmail(to, link)) return true
+  return sendViaResend(to, link)
 }

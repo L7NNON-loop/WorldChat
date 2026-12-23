@@ -8,7 +8,7 @@ import { Spinner } from '@/components/eco/modal'
 import { supabaseConfigured } from '@/lib/config'
 import { getSupabase } from '@/lib/supabase/client'
 
-type Phase = 'checking' | 'form' | 'done' | 'link'
+type Phase = 'checking' | 'confirm' | 'form' | 'done' | 'link'
 
 const field =
   'h-12 w-full rounded-xl border bg-muted/50 pl-11 pr-11 text-[15px] outline-none transition placeholder:text-muted-foreground focus:border-foreground focus:bg-background'
@@ -26,6 +26,7 @@ function readableLinkError(): string {
 
 export default function ResetPasswordPage() {
   const [phase, setPhase] = useState<Phase>('checking')
+  const [pendingLink, setPendingLink] = useState<{ tokenHash: string; type: 'recovery' | 'magiclink' } | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -116,18 +117,32 @@ export default function ResetPasswordPage() {
       }
     })
 
+    // Tokens are single-use; keep them out of the address bar and history once consumed.
+    const cleanupUrl = window.setTimeout(() => {
+      if (active && (hash.has('access_token') || query.has('code') || query.has('token_hash'))) {
+        window.history.replaceState(null, '', '/redefinir')
+      }
+    }, 900)
+
+    // Our recovery links carry a token_hash. Wait for a real tap before using the single-use
+    // token, so an email scanner that opens the page cannot consume the link before the person does.
+    const otpKind = otpType === 'recovery' ? 'recovery' : otpType === 'magiclink' ? 'magiclink' : null
+    if (tokenHash && otpKind) {
+      settled = true
+      setPendingLink({ tokenHash, type: otpKind })
+      setPhase('confirm')
+      return () => {
+        active = false
+        window.clearTimeout(cleanupUrl)
+        subscription.subscription.unsubscribe()
+      }
+    }
+
     async function detect() {
       try {
         if (code) {
           const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
           if (!exchangeError && data.session) return handleSession(data.session)
-        }
-        if (tokenHash && otpType) {
-          const type = otpType === 'recovery' ? 'recovery' : otpType === 'magiclink' ? 'magiclink' : null
-          if (type) {
-            const { data, error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
-            if (!otpError && data.session) return handleSession(data.session)
-          }
         }
         if (hash.get('access_token') && hash.get('refresh_token')) {
           const { data, error: sessionError } = await supabase.auth.setSession({
@@ -146,12 +161,6 @@ export default function ResetPasswordPage() {
     }
 
     void detect()
-    // Tokens are single-use; keep them out of the address bar and history once consumed.
-    const cleanupUrl = window.setTimeout(() => {
-      if (active && (hash.has('access_token') || query.has('code') || query.has('token_hash'))) {
-        window.history.replaceState(null, '', '/redefinir')
-      }
-    }, 900)
 
     return () => {
       active = false
@@ -159,6 +168,46 @@ export default function ResetPasswordPage() {
       subscription.subscription.unsubscribe()
     }
   }, [])
+
+  async function confirmLink() {
+    if (!pendingLink || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error: otpError } = await getSupabase().auth.verifyOtp({
+        token_hash: pendingLink.tokenHash,
+        type: pendingLink.type,
+      })
+      if (otpError || !data.session) {
+        throw new Error('Esta ligação de recuperação expirou ou já foi usada. Peça um novo link para continuar.')
+      }
+      window.history.replaceState(null, '', '/redefinir')
+      setEmail(data.session.user?.email ?? '')
+      const token = data.session.access_token
+      if (token) {
+        try {
+          const res = await fetch('/api/auth/help-reset/apply', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          const body = (await res.json().catch(() => ({}))) as { applied?: boolean }
+          if (res.ok && body.applied) {
+            setApplied(true)
+            setPhase('done')
+            return
+          }
+        } catch {
+          /* the person can still choose a new password below */
+        }
+      }
+      setPhase('form')
+    } catch (err) {
+      setError((err as Error)?.message || 'Não foi possível confirmar esta ligação. Peça um novo link.')
+      setPhase('link')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function resendLink(e: FormEvent) {
     e.preventDefault()
@@ -222,6 +271,30 @@ export default function ResetPasswordPage() {
             <div className="flex flex-col items-center gap-3 py-10 text-center" role="status">
               <Spinner className="size-6 text-primary" />
               <p className="text-sm text-muted-foreground">A verificar a ligação...</p>
+            </div>
+          )}
+
+          {phase === 'confirm' && (
+            <div className="flex flex-col gap-3 text-center">
+              <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <ShieldCheck className="size-6" aria-hidden />
+              </span>
+              <h1 className="font-display text-xl font-bold leading-tight text-balance">Confirmar ligação de recuperação</h1>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Toque no botão para confirmar que foi você quem pediu a nova palavra-passe. A ligação funciona uma única
+                vez e expira em pouco tempo.
+              </p>
+              <button
+                type="button"
+                onClick={confirmLink}
+                disabled={busy}
+                className="mt-1 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-60"
+              >
+                {busy ? <Spinner className="size-4" /> : 'Continuar para nova palavra-passe'}
+              </button>
+              <Link href="/entrar" className="text-xs font-semibold text-muted-foreground hover:underline">
+                Voltar ao início de sessão
+              </Link>
             </div>
           )}
 

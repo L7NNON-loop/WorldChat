@@ -3,7 +3,7 @@ import { allowRequest, clientIp } from '@/lib/server/rate-limit'
 import { createPasswordClient, resolveEmail } from '@/lib/server/auth-helpers'
 import { siteOriginFromRequest } from '@/lib/server/site-url'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { sendResetEmailViaProvider } from '@/lib/server/reset-email'
+import { hasResetEmailProvider, sendResetEmailViaProvider } from '@/lib/server/reset-email'
 import { sendPushToUid } from '@/lib/server/push-send'
 
 export const runtime = 'nodejs'
@@ -60,8 +60,9 @@ export async function POST(request: Request) {
 
   let tokenHash = ''
 
-  // 1) Own mail provider, when configured, using a link we control end to end.
-  if ((process.env.RESEND_API_KEY ?? '').trim()) {
+  // 1) Own mail provider (Gmail SMTP or Resend), using a link we control end to end.
+  // The token stays unused until the browser opens /redefinir, so link scanners cannot burn it.
+  if (hasResetEmailProvider()) {
     tokenHash = await recoveryTokenHash(email)
     if (tokenHash && (await sendResetEmailViaProvider(email, linkFor(tokenHash)))) {
       return NextResponse.json({ email, channel: 'email' })
