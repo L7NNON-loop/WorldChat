@@ -25,7 +25,7 @@ import { DevCredit } from '@/components/eco/dev-credit'
 import { Modal, Spinner } from '@/components/eco/modal'
 import { NotificationToggle } from '@/components/eco/notifications-toggle'
 import { QuickAccessCode } from '@/components/eco/quick-access-code'
-import { ThemeSettings } from '@/components/eco/theme-toggle'
+import { DesignSettings, ThemeSettings } from '@/components/eco/theme-toggle'
 import { useInstallPrompt } from '@/components/eco/pwa-register'
 import { logout, saveProfile, sendPasswordChangeEmail, sendVerificationEmail, setAccountType } from '@/lib/api'
 import { authErrorMessage } from '@/lib/auth-errors'
@@ -197,6 +197,16 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground">Escolha entre o modo claro, o modo escuro ou o do dispositivo.</p>
         </div>
         <ThemeSettings />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Estilo visual</h2>
+          <p className="text-sm text-muted-foreground">
+            Escolha o design da WorldChat: o clássico verde-azulado ou o monocromático preto e branco.
+          </p>
+        </div>
+        <DesignSettings />
       </section>
 
       <section className="flex flex-col gap-3">

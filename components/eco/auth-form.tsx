@@ -11,6 +11,7 @@ import {
   EyeOff,
   Gift,
   KeyRound,
+  LifeBuoy,
   Lock,
   Mail,
   MessagesSquare,
@@ -19,12 +20,13 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react'
-import { loginWithCode, loginWithIdentifier, registerAccount, resetPassword } from '@/lib/api'
+import { loginWithCode, loginWithIdentifier, registerAccount } from '@/lib/api'
 import { authErrorMessage } from '@/lib/auth-errors'
 import { useAuth } from '@/lib/auth-context'
 import { ELIGIBLE_VIEWS, POST_REWARD_MT, REFERRAL_BONUS_MT } from '@/lib/constants'
 import { supabaseConfigured } from '@/lib/config'
 import { DevCredit } from './dev-credit'
+import { LoginHelp } from './login-help'
 import { Logo } from './logo'
 import { Spinner } from './modal'
 import { ThemeQuickToggle } from './theme-toggle'
@@ -33,7 +35,7 @@ const field =
   'h-12 w-full rounded-xl border bg-muted/50 pl-11 pr-11 text-[15px] outline-none transition focus:border-foreground focus:bg-background'
 
 const PERKS = [
-  { icon: Wallet, text: `Ganhe ${POST_REWARD_MT} MT por publicação com ${ELIGIBLE_VIEWS}+ visualizações` },
+  { icon: Wallet, text: `Ganhe ${POST_REWARD_MT} MT a cada ${ELIGIBLE_VIEWS} visualizações` },
   { icon: Gift, text: `Receba ${REFERRAL_BONUS_MT} MT por cada amigo que convidar` },
   { icon: MessagesSquare, text: 'Mensagens, grupos, histórias e reels num só lugar' },
 ] as const
@@ -51,7 +53,7 @@ export function AuthForm({
   const { user, loading } = useAuth()
   const [method, setMethod] = useState<'password' | 'code'>('password')
   const [busy, setBusy] = useState(false)
-  const [forgotBusy, setForgotBusy] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [show, setShow] = useState(false)
   const [form, setForm] = useState({ identifier: '', email: '', password: '', confirm: '', terms: false, code: '' })
   const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }))
@@ -96,29 +98,6 @@ export function AuthForm({
       toast.error(authErrorMessage(err))
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function forgot() {
-    if (forgotBusy) return
-    const identifier = form.identifier
-    if (!identifier.trim()) return toast.error('Escreva o seu email ou nome de utilizador primeiro.')
-    setForgotBusy(true)
-    try {
-      const result = await resetPassword(identifier)
-      if (result.channel === 'push') {
-        toast.success('Enviámos um aviso para o seu dispositivo.', {
-          description: 'Abra a notificação WorldChat para definir uma nova palavra-passe. Se não aparecer, verifique também o email.',
-        })
-      } else {
-        toast.success(`Enviámos um link de recuperação para ${result.email}.`, {
-          description: 'Abra o link no telemóvel ou no computador para criar uma nova palavra-passe.',
-        })
-      }
-    } catch (err) {
-      toast.error(authErrorMessage(err))
-    } finally {
-      setForgotBusy(false)
     }
   }
 
@@ -341,26 +320,16 @@ export function AuthForm({
               {isLogin && (
                 <div className="flex flex-col gap-2 pt-1 text-center">
                   {method === 'password' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={forgot}
-                        disabled={forgotBusy}
-                        className="text-xs font-semibold text-primary hover:underline disabled:opacity-60"
-                      >
-                        {forgotBusy ? 'A enviar link...' : 'Esqueceu-se da palavra-passe?'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMethod('code')
-                          set('code', '')
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                      >
-                        <ShieldCheck className="size-3.5" aria-hidden /> Entrar com código de acesso
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMethod('code')
+                        set('code', '')
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    >
+                      <ShieldCheck className="size-3.5" aria-hidden /> Entrar com código de acesso
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -373,6 +342,25 @@ export function AuthForm({
                 </div>
               )}
             </form>
+
+            {isLogin && (
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="group flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/[0.06] p-3.5 text-left transition hover:border-primary/45 hover:bg-primary/10 active:scale-[0.99]"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <LifeBuoy className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Não está a conseguir entrar? Quer ajuda?</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                    Defina uma nova palavra-passe em poucos passos.
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />
+              </button>
+            )}
 
             <p className="rounded-2xl border bg-card p-4 text-center text-sm">
               {isLogin ? 'Ainda não tem conta? ' : 'Já tem conta? '}
@@ -388,6 +376,8 @@ export function AuthForm({
           <p className="text-center text-[10px] text-muted-foreground">© 2026 WorldChat · Moçambique</p>
         </footer>
       </section>
+
+      <LoginHelp open={helpOpen} onClose={() => setHelpOpen(false)} initialIdentifier={form.identifier} />
     </main>
   )
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Camera, Eye, Images, Megaphone, Play, Wallet, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
-import { ELIGIBLE_VIEWS, POST_REWARD_MT, activeAd, formatCount, postKind, totalViews } from '@/lib/constants'
+import { ELIGIBLE_VIEWS, POST_REWARD_MT, WATCH_REWARD_MT, activeAd, formatCount, postKind, totalViews } from '@/lib/constants'
 import { useAllUsers, usePosts, useRtdb } from '@/lib/hooks'
 import type { Announcement, Post, UserProfile } from '@/lib/types'
 import { Avatar, UserName } from './avatar'
@@ -27,10 +27,13 @@ type Entry =
 /** A suggested account's newest post, shown inline like a regular post with a suggestion header. */
 function SuggestedPost({ user, post, onDismiss }: { user: UserProfile; post: Post; onDismiss: () => void }) {
   return (
-    <section className="overflow-hidden rounded-3xl border bg-card" aria-label={`Publicação sugerida de ${user.username}`}>
-      <header className="flex items-center gap-2.5 px-4 pb-1 pt-3.5">
+    <section
+      className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(11,26,26,0.05)]"
+      aria-label={`Publicação sugerida de ${user.username}`}
+    >
+      <header className="flex items-center gap-2.5 px-3.5 pb-1 pt-3">
         <Link href={`/u/${user.username}`} className="shrink-0" aria-label={`Perfil de ${user.username}`}>
-          <Avatar user={user} size={38} online={user.online} />
+          <Avatar user={user} size={34} online={user.online} />
         </Link>
         <div className="min-w-0 flex-1">
           <Link href={`/u/${user.username}`} className="inline-flex max-w-full">
@@ -56,21 +59,21 @@ function SuggestedPost({ user, post, onDismiss }: { user: UserProfile; post: Pos
 /** Horizontal strip of video posts ("Vídeos para si"), shown between feed posts. */
 function VideosStrip({ posts }: { posts: Post[] }) {
   return (
-    <section className="rounded-3xl border bg-card px-3.5 py-4" aria-labelledby="feed-videos-title">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="feed-videos-title" className="flex items-center gap-1.5 text-[13px] font-semibold">
-          <Play className="size-4 fill-current" aria-hidden /> Vídeos para si
+    <section className="rounded-2xl border border-border/80 bg-card px-3.5 py-3.5" aria-labelledby="feed-videos-title">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h2 id="feed-videos-title" className="flex items-center gap-1.5 text-[12.5px] font-bold">
+          <Play className="size-3.5 fill-current" aria-hidden /> Vídeos para si
         </h2>
-        <Link href="/reels" className="text-xs font-semibold text-primary hover:underline">
+        <Link href="/reels" className="text-[11.5px] font-semibold text-primary hover:underline">
           Ver todos
         </Link>
       </div>
       <ul className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5">
         {posts.map((p) => (
-          <li key={p.id} className="w-[132px] shrink-0">
+          <li key={p.id} className="w-[96px] shrink-0">
             <Link
               href={`/reels#${p.id}`}
-              className="relative block aspect-[9/16] overflow-hidden rounded-2xl bg-foreground focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative block aspect-[3/4] overflow-hidden rounded-xl bg-foreground focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={`Ver vídeo${p.caption ? `: ${p.caption.slice(0, 50)}` : ''}`}
             >
               {postKind(p) === 'video' ? (
@@ -79,11 +82,11 @@ function VideosStrip({ posts }: { posts: Post[] }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.mediaUrl} alt="" className="size-full object-cover" loading="lazy" />
               )}
-              <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/85 via-foreground/10 to-foreground/20" />
-              <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-foreground/55 px-1.5 py-0.5 text-[10px] font-semibold text-background backdrop-blur">
-                <Eye className="size-3" aria-hidden /> {formatCount(totalViews(p))}
+              <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/80 via-foreground/5 to-foreground/15" />
+              <span className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-full bg-foreground/55 px-1.5 py-0.5 text-[9.5px] font-semibold text-background backdrop-blur">
+                <Eye className="size-2.5" aria-hidden /> {formatCount(totalViews(p))}
               </span>
-              <span className="absolute bottom-2 left-2 right-2 line-clamp-2 text-[11px] font-semibold leading-snug text-background">
+              <span className="absolute inset-x-1.5 bottom-1.5 line-clamp-2 text-[10px] font-semibold leading-snug text-background">
                 {p.caption || 'Vídeo'}
               </span>
             </Link>
@@ -97,37 +100,39 @@ function VideosStrip({ posts }: { posts: Post[] }) {
 /** Compact tiles suggesting people to follow. */
 function SuggestionsStrip({ users, onDismiss }: { users: UserProfile[]; onDismiss: (uid: string) => void }) {
   return (
-    <section className="rounded-3xl border bg-card px-3.5 py-4" aria-labelledby="feed-suggestions-title">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id="feed-suggestions-title" className="text-[13px] font-semibold">
+    <section className="rounded-2xl border border-border/80 bg-card px-3.5 py-3.5" aria-labelledby="feed-suggestions-title">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h2 id="feed-suggestions-title" className="text-[12.5px] font-bold">
           Sugestões para si
         </h2>
-        <Link href="/amigos" className="text-xs font-semibold text-primary hover:underline">
+        <Link href="/amigos" className="text-[11.5px] font-semibold text-primary hover:underline">
           Ver mais
         </Link>
       </div>
-      <ul className="no-scrollbar -mx-3.5 flex gap-2.5 overflow-x-auto px-3.5">
+      <ul className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5">
         {users.map((u) => (
           <li
             key={u.uid}
-            className="relative flex w-[142px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-border/70 bg-background p-3 pt-4 text-center"
+            className="relative flex w-[112px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-border/70 bg-background p-2 pb-2.5 pt-3 text-center"
           >
             <button
               type="button"
               onClick={() => onDismiss(u.uid)}
-              className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              className="absolute right-0.5 top-0.5 flex size-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
               aria-label={`Dispensar sugestão de ${u.username}`}
             >
-              <X className="size-4" />
+              <X className="size-3.5" />
             </button>
             <Link href={`/u/${u.username}`} className="mt-1">
-              <Avatar user={u} size={56} online={u.online} />
+              <Avatar user={u} size={44} online={u.online} />
             </Link>
             <Link href={`/u/${u.username}`} className="w-full min-w-0">
-              <UserName user={u} className="justify-center text-[13px]" />
-              <p className="truncate text-[11px] text-muted-foreground">{u.category || u.name || 'Novo na WorldChat'}</p>
+              <UserName user={u} className="justify-center text-[12px]" />
+              <p className="truncate text-[10.5px] leading-tight text-muted-foreground">
+                {u.category || u.name || 'Novo na WorldChat'}
+              </p>
             </Link>
-            <FollowPill target={u} className="h-8 rounded-lg px-3 text-[12px]" />
+            <FollowPill target={u} className="h-7 rounded-lg px-2.5 text-[11px]" />
           </li>
         ))}
       </ul>
@@ -301,12 +306,12 @@ export function Feed() {
 
         <section aria-label="Publicações" className="px-3.5">
           {loading ? (
-            <div className="overflow-hidden rounded-3xl border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
               <Processing label="A carregar o feed..." />
             </div>
           ) : posts.length === 0 ? (
             <div className="flex flex-col gap-3">
-              <div className="overflow-hidden rounded-3xl border bg-card">
+              <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
                 <EmptyState
                   icon={<Camera className="size-8" strokeWidth={1.5} />}
                   title="Partilhe a primeira foto"
@@ -359,8 +364,10 @@ export function Feed() {
             <Wallet className="size-5" />
           </span>
           <span className="text-sm leading-snug">
-            <strong className="block">Ganhe {POST_REWARD_MT} MT por publicação</strong>
-            ao atingir {ELIGIBLE_VIEWS} visualizações
+            <strong className="block">
+              Ganhe {POST_REWARD_MT} MT a cada {ELIGIBLE_VIEWS} visualizações
+            </strong>
+            e +{WATCH_REWARD_MT} MT por cada reel que assistir até ao fim
           </span>
         </Link>
 

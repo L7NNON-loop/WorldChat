@@ -258,11 +258,20 @@ export function useWalletBalance(uid?: string | null) {
   const { list: withdrawals } = useList<Withdrawal>('withdrawals', [limitToLast(250)])
   const { data: spends } = useRtdb<Record<string, Spend>>(uid ? `spends/${uid}` : null)
   const { data: commissions } = useRtdb<Record<string, Commission>>(uid ? `commissions/${uid}` : null)
+  // Mirror of the server's wallet_available: 1 MT for each reel from another creator watched to the end.
+  const watchKey = uid && supabaseConfigured ? `watchrewards:${uid}` : ''
+  const { data: watchRewards } = useLiveQuery<{ total: number }>(watchKey, ['watch_rewards'], async (sb) => {
+    const { data, error } = await sb.from('watch_rewards').select('amount').eq('uid', uid)
+    if (error) throw error
+    const total = (data ?? []).reduce((sum, row) => sum + Number((row as { amount?: number }).amount ?? 0), 0)
+    return { total }
+  })
 
   const mine = posts.filter((p) => p.uid === uid)
   const postEarned = mine.reduce((sum, p) => sum + postEarnings(p), 0)
   const commissionTotal = Object.values(commissions ?? {}).reduce((sum, c) => sum + (c.amount ?? 0), 0)
-  const earned = postEarned + commissionTotal
+  const watchEarned = watchRewards?.total ?? 0
+  const earned = postEarned + commissionTotal + watchEarned
   const myWithdrawals = withdrawals.filter((w) => w.uid === uid).sort((a, b) => b.createdAt - a.createdAt)
   const committed = myWithdrawals.filter((w) => w.status !== 'rejected').reduce((sum, w) => sum + w.amount, 0)
   const pending = myWithdrawals.filter((w) => w.status === 'pending').reduce((sum, w) => sum + w.amount, 0)
@@ -277,6 +286,7 @@ export function useWalletBalance(uid?: string | null) {
     commissions: Object.values(commissions ?? {}).sort((a, b) => b.createdAt - a.createdAt),
     postEarned,
     commissionTotal,
+    watchEarned,
     earned,
     committed,
     pending,

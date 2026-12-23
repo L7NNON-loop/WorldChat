@@ -27,6 +27,7 @@ export const DEV_CREDIT = 'Milionário Mods'
 
 export const POST_REWARD_MT = 10
 export const ELIGIBLE_VIEWS = 50
+export const WATCH_REWARD_MT = 1
 export const MIN_WITHDRAW_MT = 30
 export const STORY_DURATION_MS = 30_000
 export const STORY_TTL_MS = 24 * 60 * 60 * 1000
@@ -356,7 +357,13 @@ export function postKind(p: Post): 'image' | 'video' | 'text' | 'balance' | 'sta
 
 export const totalViews = (p: Post) => (p.viewCount ?? 0) + (p.bonusViews ?? 0)
 export const isEligible = (p: Post) => totalViews(p) >= ELIGIBLE_VIEWS
-export const postEarnings = (p: Post) => (isEligible(p) ? POST_REWARD_MT : 0)
+/** Every block of 50 views pays another 10 MT: 50 views = 10 MT, 100 views = 20 MT, and so on. */
+export const postEarnings = (p: Post) => Math.floor(totalViews(p) / ELIGIBLE_VIEWS) * POST_REWARD_MT
+export const viewsToNextReward = (views: number) => (Math.floor(views / ELIGIBLE_VIEWS) + 1) * ELIGIBLE_VIEWS - views
+export const rewardProgress = (views: number) => {
+  const remainder = views % ELIGIBLE_VIEWS
+  return views >= ELIGIBLE_VIEWS && remainder === 0 ? 100 : Math.round((remainder / ELIGIBLE_VIEWS) * 100)
+}
 
 export function computeMedals(args: {
   user: UserProfile

@@ -17,7 +17,7 @@ const HIGHLIGHTS = [
   {
     icon: Wallet,
     title: 'Torne-se criador de conteúdos',
-    text: `Ganhe ${POST_REWARD_MT} MT por cada publicação que atingir ${ELIGIBLE_VIEWS} visualizações.`,
+    text: `Ganhe ${POST_REWARD_MT} MT a cada ${ELIGIBLE_VIEWS} visualizações das suas publicações e +1 MT por cada reel que assistir até ao fim.`,
   },
   {
     icon: Gift,

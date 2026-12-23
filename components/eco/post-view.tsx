@@ -11,10 +11,11 @@ import { useAuth } from '@/lib/auth-context'
 import { goBackOr } from '@/lib/back'
 import {
   ELIGIBLE_VIEWS,
+  POST_REWARD_MT,
   activeAd,
   appleEmojiUrl,
   formatCount,
-  isEligible,
+  postEarnings,
   postKind,
   safeMediaFilter,
   totalViews,
@@ -174,9 +175,9 @@ function PostDetailInner({ post }: { post: Post }) {
                 className="pointer-events-none absolute left-1/2 top-1/2 z-10 size-28 -translate-x-1/2 -translate-y-1/2 animate-pop-heart fill-background text-background drop-shadow-xl"
               />
             )}
-            {isEligible(post) && (
-              <span className="absolute left-3 top-3 z-10 rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow">
-                +10 MT
+            {postEarnings(post) > 0 && (
+              <span className="absolute left-3 top-3 z-10 rounded-full bg-reward px-2.5 py-1 text-[11px] font-extrabold text-reward-foreground shadow-md">
+                +{postEarnings(post)} MT
               </span>
             )}
           </div>
@@ -216,7 +217,10 @@ function PostDetailInner({ post }: { post: Post }) {
                 >
                   <Send className="size-[22px]" strokeWidth={1.8} />
                 </button>
-                <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground" title={`${ELIGIBLE_VIEWS} visualizações para ganhar`}>
+                <span
+                  className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"
+                  title={`+${POST_REWARD_MT} MT a cada ${ELIGIBLE_VIEWS} visualizações`}
+                >
                   <Eye className="size-4" /> {formatCount(totalViews(post))}
                 </span>
                 <button

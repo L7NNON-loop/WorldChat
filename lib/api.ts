@@ -676,6 +676,17 @@ export async function recordView(postId: string, uid: string) {
   if (error) viewedThisSession.delete(key)
 }
 
+/**
+ * Claims the reward for finishing someone else's reel. The database enforces the rules
+ * (never your own post, one reward per viewer per reel per day) and returns 0 when refused.
+ */
+export async function claimWatchReward(postId: string): Promise<number> {
+  const { data, error } = await sb().rpc('claim_watch_reward', { p_post_id: postId })
+  if (error) return 0
+  const amount = Number(data ?? 0)
+  return Number.isFinite(amount) && amount > 0 ? amount : 0
+}
+
 export const toggleSave = async (uid: string, postId: string, saved: boolean) => {
   const query = saved
     ? sb().from('saves').delete().eq('user_id', uid).eq('post_id', postId)

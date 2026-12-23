@@ -180,19 +180,21 @@ export function ProfileView({ profile }: { profile: UserProfile }) {
               <>
                 <Link
                   href="/definicoes"
-                  className="flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition hover:bg-foreground/90"
+                  aria-label="Definições"
+                  title="Definições"
+                  className="flex size-10 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition hover:bg-foreground/90 active:scale-95"
                 >
-                  <Settings className="size-3.5" /> Editar perfil
+                  <Settings className="size-[18px]" />
                 </Link>
                 <button
                   onClick={() => {
                     navigator.clipboard?.writeText(`${location.origin}/r/${profile.uid}`)
                     toast.success('Link de convite copiado!')
                   }}
-                  className="flex size-9 items-center justify-center rounded-full bg-muted transition hover:bg-muted/70"
+                  className="flex size-10 items-center justify-center rounded-full bg-muted transition hover:bg-muted/70"
                   aria-label="Partilhar link de convite"
                 >
-                  <Share2 className="size-3.5" />
+                  <Share2 className="size-4" />
                 </button>
               </>
             ) : (

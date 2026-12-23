@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clapperboard,
+  Coins,
   Eye,
   Heart,
   MessageCircle,
@@ -16,9 +17,9 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { recordView } from '@/lib/api'
+import { claimWatchReward, recordView } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
-import { activeAd, formatCount, postKind, safeMediaFilter, totalViews } from '@/lib/constants'
+import { activeAd, formatCount, postKind, safeMediaFilter, totalViews, WATCH_REWARD_MT } from '@/lib/constants'
 import { usePosts, useUser } from '@/lib/hooks'
 import type { Post } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -27,12 +28,17 @@ import { FollowPill } from './follow-button'
 import { EmptyState, Processing } from './modal'
 import { AdEmblem, Caption, CommentsSheet, ReactionButton, usePostSocial } from './post-card'
 
+type RewardFlash = { id: number; amount: number }
+
 export function ReelsView() {
+  const { user } = useAuth()
   const { posts, loading } = usePosts()
   const reels = useMemo(() => posts.filter((p) => postKind(p) === 'video'), [posts])
   const [muted, setMuted] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [reward, setReward] = useState<RewardFlash | null>(null)
   const sectionRefs = useRef(new Map<string, HTMLElement>())
+  const rewardTimer = useRef<number | null>(null)
 
   const activeIndex = Math.max(
     0,
@@ -57,6 +63,20 @@ export function ReelsView() {
   const activate = useCallback((id: string) => {
     setActiveId((current) => (current === id ? current : id))
   }, [])
+
+  const showReward = useCallback((amount: number) => {
+    if (amount <= 0) return
+    if (rewardTimer.current) window.clearTimeout(rewardTimer.current)
+    setReward({ id: Date.now(), amount })
+    rewardTimer.current = window.setTimeout(() => setReward(null), 2400)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (rewardTimer.current) window.clearTimeout(rewardTimer.current)
+    },
+    [],
+  )
 
   // Starts on the reel named in the URL hash (shared links), otherwise on the first one.
   useEffect(() => {
@@ -106,7 +126,12 @@ export function ReelsView() {
     return () => window.removeEventListener('keydown', onKey)
   }, [activeIndex, goToIndex, reels.length])
 
-  if (loading) return <div className="on-stage flex h-dvh items-center justify-center bg-foreground"><Processing label="A carregar reels..." /></div>
+  if (loading)
+    return (
+      <div className="on-stage flex h-dvh items-center justify-center bg-foreground">
+        <Processing label="A carregar reels..." />
+      </div>
+    )
   if (!reels.length)
     return (
       <EmptyState
@@ -116,12 +141,12 @@ export function ReelsView() {
       />
     )
 
+  const canEarn = Boolean(user) && posts.some((p) => postKind(p) === 'video' && p.uid !== user?.uid)
+
   return (
     <div className="on-stage relative bg-foreground">
       <h1 className="sr-only">Reels</h1>
-      <p className="pointer-events-none absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-30 -translate-x-1/2 rounded-full border border-background/15 bg-foreground/55 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-background backdrop-blur">
-        Reels · Vídeos curtos
-      </p>
+
       <div
         data-reels-scroller
         className="no-scrollbar h-[calc(100dvh-5.75rem-env(safe-area-inset-bottom))] snap-y snap-mandatory overflow-y-scroll overscroll-contain bg-foreground md:h-dvh"
@@ -137,10 +162,30 @@ export function ReelsView() {
             onToggleMute={() => setMuted((m) => !m)}
             onActivate={activate}
             onEnded={handleEnded}
+            onReward={showReward}
             registerSection={registerSection}
           />
         ))}
       </div>
+
+      <div className="pointer-events-none absolute inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-30 hidden justify-center px-4 md:flex">
+        <span className="flex items-center gap-1.5 rounded-full border border-background/15 bg-foreground/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-background backdrop-blur">
+          <Clapperboard className="size-3.5" aria-hidden /> Reels
+        </span>
+      </div>
+
+      {reward && (
+        <div
+          key={reward.id}
+          className="pointer-events-none absolute inset-x-0 top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))] z-40 flex justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="animate-reward-pop flex items-center gap-2 rounded-full bg-reward px-4 py-2 text-sm font-extrabold text-reward-foreground shadow-[0_16px_40px_-10px_rgba(250,204,21,0.75)]">
+            <Coins className="size-4" aria-hidden />+{reward.amount} MT · Reel concluído
+          </span>
+        </div>
+      )}
 
       {reels.length > 1 && (
         <div className="absolute bottom-[max(6.5rem,calc(env(safe-area-inset-bottom)+6.5rem))] right-4 z-30 hidden flex-col gap-2 md:flex">
@@ -162,6 +207,12 @@ export function ReelsView() {
           </button>
         </div>
       )}
+
+      {canEarn && (
+        <p className="pointer-events-none absolute bottom-[max(0.9rem,env(safe-area-inset-bottom))] left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1.5 rounded-full border border-reward/40 bg-foreground/70 px-3 py-1 text-[11px] font-semibold text-reward backdrop-blur md:flex">
+          <Coins className="size-3.5" aria-hidden /> +{WATCH_REWARD_MT} MT por cada reel de outro criador assistido até ao fim
+        </p>
+      )}
     </div>
   )
 }
@@ -174,6 +225,7 @@ function Reel({
   onToggleMute,
   onActivate,
   onEnded,
+  onReward,
   registerSection,
 }: {
   post: Post
@@ -183,6 +235,7 @@ function Reel({
   onToggleMute: () => void
   onActivate: (id: string) => void
   onEnded: (id: string) => void
+  onReward: (amount: number) => void
   registerSection: (id: string, el: HTMLElement | null) => void
 }) {
   const { user } = useAuth()
@@ -192,12 +245,17 @@ function Reel({
   const section = useRef<HTMLElement | null>(null)
   const video = useRef<HTMLVideoElement>(null)
   const viewed = useRef(false)
+  const claimed = useRef(false)
   const lastTap = useRef(0)
   const tapTimer = useRef<number | null>(null)
   const [comments, setComments] = useState(false)
   const [burst, setBurst] = useState(0)
   const [paused, setPaused] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  const [claimedAmount, setClaimedAmount] = useState(0)
+  const isOwn = Boolean(user && user.uid === post.uid)
+  const eligible = Boolean(user) && !isOwn
 
   useEffect(() => {
     const el = section.current
@@ -235,6 +293,7 @@ function Reel({
       el.currentTime = 0
       setPaused(false)
       setProgress(0)
+      setElapsed(0)
     }
   }, [active, post.id, user])
 
@@ -300,6 +359,19 @@ function Reel({
 
   function handleEnded() {
     video.current?.pause()
+    // Only reels from other creators pay: the database also refuses own posts and repeat claims.
+    if (eligible && !claimed.current) {
+      claimed.current = true
+      void claimWatchReward(post.id)
+        .then((amount) => {
+          if (amount <= 0) return
+          setClaimedAmount(amount)
+          onReward(amount)
+        })
+        .catch(() => {
+          claimed.current = false
+        })
+    }
     onEnded(post.id)
   }
 
@@ -307,6 +379,8 @@ function Reel({
     const el = video.current
     if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return
     setProgress(Math.min(100, Math.max(0, (el.currentTime / el.duration) * 100)))
+    const seconds = Math.max(0, Math.floor(el.currentTime))
+    setElapsed((current) => (current === seconds ? current : seconds))
   }
 
   return (
@@ -319,7 +393,7 @@ function Reel({
       className="relative flex h-full snap-start snap-always items-center justify-center text-background"
       aria-label={author?.username ? `Reel de @${author.username}` : 'Reel'}
     >
-      <div className="relative h-full w-full max-w-[420px] overflow-hidden md:my-4 md:h-[calc(100%-2rem)] md:rounded-xl">
+      <div className="relative h-full w-full max-w-[420px] overflow-hidden bg-foreground/95 md:mb-10 md:mt-5 md:h-[calc(100%-3.75rem)] md:rounded-[28px] md:ring-1 md:ring-background/15">
         <video
           ref={video}
           src={post.mediaUrl ?? ''}
@@ -335,7 +409,7 @@ function Reel({
           onLoadedMetadata={handleTimeUpdate}
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px] bg-background/20" aria-hidden>
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-background/20" aria-hidden>
           <div
             className="h-full bg-background transition-[width] duration-150 ease-linear"
             style={{ width: `${active ? progress : 0}%` }}
@@ -359,10 +433,41 @@ function Reel({
           />
         )}
 
+        {/* Yellow watch counter: only on other creators' reels, fills with playback and pays when it ends. */}
+        {active && eligible && (
+          <div
+            className="pointer-events-none absolute left-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 overflow-hidden rounded-2xl bg-reward/95 py-1.5 pl-1.5 pr-3 text-reward-foreground shadow-[0_10px_30px_-10px_rgba(250,204,21,0.85)]"
+            role="status"
+            aria-label={
+              claimedAmount > 0
+                ? `Ganhou ${claimedAmount} MT por este reel`
+                : `A contar para ganhar ${WATCH_REWARD_MT} MT ao concluir`
+            }
+          >
+            <span className="relative flex size-7 items-center justify-center rounded-full bg-reward-foreground/10">
+              <Coins className="size-4" aria-hidden />
+            </span>
+            <span className="flex flex-col leading-none">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.12em] opacity-65">
+                {claimedAmount > 0 ? 'Ganho' : paused ? 'Em pausa' : 'A contar'}
+              </span>
+              <span className="mt-0.5 text-[12.5px] font-extrabold tabular-nums">
+                {claimedAmount > 0 ? `+${claimedAmount} MT` : `0:${String(elapsed).padStart(2, '0')} · +${WATCH_REWARD_MT} MT`}
+              </span>
+            </span>
+            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-reward-foreground/15" aria-hidden>
+              <span
+                className="block h-full bg-reward-foreground transition-[width] duration-200 ease-linear"
+                style={{ width: `${progress}%` }}
+              />
+            </span>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onToggleMute}
-          className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 rounded-full bg-foreground/50 p-2 text-background"
+          className="absolute right-3 top-[max(0.85rem,env(safe-area-inset-top))] z-20 flex size-9 items-center justify-center rounded-full bg-foreground/50 text-background backdrop-blur transition hover:bg-foreground/70"
           aria-label={muted ? 'Ativar som' : 'Silenciar'}
           aria-pressed={!muted}
         >
@@ -370,44 +475,60 @@ function Reel({
         </button>
 
         {ad && (
-          <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 max-w-[70%]">
+          <div className="absolute left-3 top-[max(4.4rem,calc(env(safe-area-inset-top)+3.5rem))] z-10 max-w-[70%]">
             <AdEmblem sponsor={ad.sponsor} location={ad.location} className="border-background/30 bg-foreground/55 text-background" />
           </div>
         )}
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-foreground/85 to-transparent" aria-hidden />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-foreground via-foreground/55 to-transparent" aria-hidden />
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex items-end justify-between gap-3 px-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-2 pb-0">
+        <div className="absolute inset-x-0 bottom-4 z-10 flex items-end justify-between gap-3 px-3.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
             <div className="flex items-center gap-2">
-              <Link href={`/u/${author?.username ?? ''}`} className="pointer-events-auto flex items-center gap-2">
-                <Avatar user={author} size={32} />
-                <UserName user={author} className="text-sm" />
+              <Link href={`/u/${author?.username ?? ''}`} className="flex items-center gap-2">
+                <span className="rounded-full ring-2 ring-background/70">
+                  <Avatar user={author} size={34} />
+                </span>
+                <span className="flex flex-col leading-tight">
+                  <UserName user={author} className="text-sm" />
+                  <span className="flex items-center gap-1 text-[10.5px] font-medium text-background/70">
+                    {isOwn ? 'O teu reel' : 'Criador'}
+                  </span>
+                </span>
               </Link>
               <FollowPill
                 target={author}
-                className="pointer-events-auto border-background/50 bg-background/15 text-background hover:bg-background hover:text-foreground"
+                className="ml-1 h-7 border-background/50 bg-background/15 px-2.5 text-[11px] text-background hover:bg-background hover:text-foreground"
               />
             </div>
             {post.caption && (
-              <p className="line-clamp-2 text-sm leading-relaxed">
+              <p className="line-clamp-2 text-[13px] leading-relaxed text-background/95">
                 <Caption text={post.caption} />
               </p>
             )}
-            <span className="flex items-center gap-1 text-xs opacity-80">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-background/75">
               <Eye className="size-3.5" aria-hidden /> {formatCount(totalViews(post))} visualizações
             </span>
           </div>
 
-          <div className="pointer-events-auto flex shrink-0 flex-col items-center gap-5 pb-0">
-            <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-              <ReactionButton mine={social.mine} onReact={social.react} dark align="end" />
-              {formatCount(social.likeTotal)}
+          <div className="flex shrink-0 flex-col items-center gap-3">
+            <div className="flex flex-col items-center gap-1">
+              <span className="flex size-11 items-center justify-center rounded-full bg-background/12 backdrop-blur">
+                <ReactionButton mine={social.mine} onReact={social.react} dark align="end" />
+              </span>
+              <span className="text-[11px] font-bold tabular-nums">{formatCount(social.likeTotal)}</span>
             </div>
-            <button type="button" onClick={() => setComments(true)} className="flex flex-col items-center gap-1 text-xs font-semibold" aria-label="Comentários">
-              <MessageCircle className="size-[26px] -scale-x-100" strokeWidth={1.8} aria-hidden />
-              {formatCount(post.commentCount ?? 0)}
-            </button>
+            <div className="flex flex-col items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setComments(true)}
+                className="flex size-11 items-center justify-center rounded-full bg-background/12 backdrop-blur transition hover:bg-background/20"
+                aria-label="Comentários"
+              >
+                <MessageCircle className="size-[22px] -scale-x-100" strokeWidth={1.8} aria-hidden />
+              </button>
+              <span className="text-[11px] font-bold tabular-nums">{formatCount(post.commentCount ?? 0)}</span>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -415,11 +536,17 @@ function Reel({
                 toast.success('Link copiado!')
               }}
               aria-label="Partilhar"
+              className="flex size-11 items-center justify-center rounded-full bg-background/12 backdrop-blur transition hover:bg-background/20"
             >
-              <Send className="size-6" strokeWidth={1.8} aria-hidden />
+              <Send className="size-[21px]" strokeWidth={1.8} aria-hidden />
             </button>
-            <button type="button" onClick={social.save} aria-label="Guardar">
-              <Bookmark className={cn('size-6', social.saved && 'fill-background')} strokeWidth={1.8} aria-hidden />
+            <button
+              type="button"
+              onClick={social.save}
+              aria-label={social.saved ? 'Remover dos guardados' : 'Guardar'}
+              className="flex size-11 items-center justify-center rounded-full bg-background/12 backdrop-blur transition hover:bg-background/20"
+            >
+              <Bookmark className={cn('size-[21px]', social.saved && 'fill-background')} strokeWidth={1.8} aria-hidden />
             </button>
           </div>
         </div>

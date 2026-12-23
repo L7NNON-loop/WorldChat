@@ -28,6 +28,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-online: var(--online);
+  --color-reward: var(--reward);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -36,7 +37,77 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 }
 
+/* Design "Clássico" (WorldChat verde-azulado): the default look. */
 :root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0b1a1a;
+  --card: #ffffff;
+  --card-foreground: #0b1a1a;
+  --popover: #ffffff;
+  --popover-foreground: #0b1a1a;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f5f4;
+  --secondary-foreground: #0b1a1a;
+  --muted: #f2f5f4;
+  --muted-foreground: #5f6f6d;
+  --accent: #f97316;
+  --accent-foreground: #ffffff;
+  --destructive: #e11d48;
+  --success: #0f766e;
+  --warning: #d97706;
+  --online: #16a34a;
+  --reward: #facc15;
+  --reward-foreground: #3f2d05;
+  --border: #e3e8e7;
+  --input: #e3e8e7;
+  --ring: #0f766e;
+  --radius: 0.875rem;
+  --brand-gradient: linear-gradient(135deg, #0f766e 0%, #14b8a6 45%, #f97316 100%);
+  --bubble-mine-bg: linear-gradient(135deg, #6d28d9 0%, #7c3aed 50%, #a855f7 100%);
+  --bubble-mine-fg: #ffffff;
+  --mark-fg: #ffffff;
+  --story-ring-bg: conic-gradient(from 210deg, #0f766e, #14b8a6, #f97316, #0f766e);
+  --post-text-surface-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(20, 184, 166, 0.6) 0%, transparent 55%),
+    linear-gradient(150deg, #0f766e 0%, #0b3f3b 60%, #0b1a1a 100%);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #07110f;
+  --foreground: #e9f4f1;
+  --card: #0c1a17;
+  --card-foreground: #e9f4f1;
+  --popover: #0c1a17;
+  --popover-foreground: #e9f4f1;
+  --primary: #2dd4bf;
+  --primary-foreground: #04211d;
+  --secondary: #112622;
+  --secondary-foreground: #e9f4f1;
+  --muted: #102420;
+  --muted-foreground: #98ada8;
+  --accent: #fb923c;
+  --accent-foreground: #2c1405;
+  --destructive: #fb7185;
+  --success: #2dd4bf;
+  --warning: #fbbf24;
+  --online: #4ade80;
+  --reward: #fde047;
+  --reward-foreground: #2c2203;
+  --border: #1c3530;
+  --input: #1c3530;
+  --ring: #2dd4bf;
+  --brand-gradient: linear-gradient(135deg, #115e59 0%, #0d9488 48%, #ea580c 100%);
+}
+
+.dark:not([data-design='mono']) .brand-gradient {
+  color: #ffffff;
+}
+
+/* Design "Grok" (preto e branco): optional monochrome look picked in Settings. */
+[data-design='mono'] {
   color-scheme: light;
   --background: #ffffff;
   --foreground: #0a0a0a;
@@ -56,14 +127,22 @@
   --success: #16a34a;
   --warning: #b45309;
   --online: #22c55e;
+  --reward: #facc15;
+  --reward-foreground: #3f2d05;
   --border: #e4e4e7;
   --input: #e4e4e7;
   --ring: #0a0a0a;
-  --radius: 0.875rem;
   --brand-gradient: linear-gradient(135deg, #18181b 0%, #3f3f46 60%, #52525b 100%);
+  --bubble-mine-bg: #0a0a0a;
+  --bubble-mine-fg: #fafafa;
+  --mark-fg: #ffffff;
+  --story-ring-bg: conic-gradient(from 210deg, #0a0a0a, #52525b, #a1a1a1, #27272a, #0a0a0a);
+  --post-text-surface-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
+    linear-gradient(150deg, #18181b 0%, #0a0a0a 60%, #000000 100%);
 }
 
-.dark {
+[data-design='mono'].dark {
   color-scheme: dark;
   --background: #0a0a0a;
   --foreground: #fafafa;
@@ -83,10 +162,19 @@
   --success: #4ade80;
   --warning: #fbbf24;
   --online: #4ade80;
+  --reward: #fde047;
+  --reward-foreground: #2c2203;
   --border: #262626;
   --input: #262626;
   --ring: #fafafa;
   --brand-gradient: linear-gradient(135deg, #fafafa 0%, #d4d4d8 60%, #a1a1a1 100%);
+  --bubble-mine-bg: #fafafa;
+  --bubble-mine-fg: #0a0a0a;
+  --mark-fg: #0a0a0a;
+  --story-ring-bg: conic-gradient(from 210deg, #fafafa, #a1a1a1, #52525b, #fafafa);
+  --post-text-surface-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
+    linear-gradient(150deg, #18181b 0%, #0a0a0a 60%, #000000 100%);
 }
 
 /* Media viewers keep their cinematic dark look in both themes by pinning the light palette locally. */
@@ -165,18 +253,26 @@
 }
 
 @utility bubble-mine {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
+  background-image: var(--bubble-mine-bg);
+  color: var(--bubble-mine-fg);
 }
 
 @utility story-ring {
-  background-image: conic-gradient(from 210deg, #0a0a0a, #52525b, #a1a1a1, #27272a, #0a0a0a);
+  background-image: var(--story-ring-bg);
 }
 
 @utility post-text-surface {
-  background-image:
-    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
-    linear-gradient(150deg, #18181b 0%, #0a0a0a 60%, #000000 100%);
+  background-image: var(--post-text-surface-bg);
+}
+
+@utility assistant-mark {
+  background-image: var(--brand-gradient);
+  color: var(--mark-fg);
+}
+
+@utility reward-pill {
+  background-color: var(--reward);
+  color: var(--reward-foreground);
 }
 
 @utility no-scrollbar {
@@ -224,12 +320,20 @@
   0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
   30% { transform: translateY(-4px); opacity: 1; }
 }
+@keyframes reward-pop {
+  0% { transform: translateY(12px) scale(0.72); opacity: 0; }
+  18% { transform: translateY(0) scale(1.08); opacity: 1; }
+  32% { transform: scale(1); }
+  78% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-18px) scale(1.02); opacity: 0; }
+}
 
 .animate-pop-heart { animation: pop-heart 0.9s ease-out forwards; }
 .animate-reaction-in { animation: reaction-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .animate-disc { animation: disc-spin 8s linear infinite; }
 .animate-rise { animation: rise 0.45s ease-out both; }
 .animate-typing-dot { animation: typing-dot 1.2s infinite; }
+.animate-reward-pop { animation: reward-pop 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 
 /* 404 scene, offline screen and install dialog */
 .standalone-shell {

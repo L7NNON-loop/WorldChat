@@ -2,7 +2,7 @@ import { after, NextResponse } from 'next/server'
 import { allowRequest, clientIp } from '@/lib/server/rate-limit'
 import { bearerUser } from '@/lib/server/auth-helpers'
 import { sendPushToUid } from '@/lib/server/push-send'
-import { ELIGIBLE_VIEWS, MIN_WITHDRAW_MT, POST_REWARD_MT, REFERRAL_BONUS_MT, VERIFY_PRICE_MT, VERIFY_DAYS } from '@/lib/constants'
+import { ELIGIBLE_VIEWS, MIN_WITHDRAW_MT, POST_REWARD_MT, REFERRAL_BONUS_MT, VERIFY_PRICE_MT, VERIFY_DAYS, WATCH_REWARD_MT } from '@/lib/constants'
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@/lib/config'
 
 export const runtime = 'nodejs'
@@ -35,7 +35,8 @@ Rede social moçambicana para partilhar publicações (fotos, vídeos, textos), 
 - Verificação de conta (selo azul), painéis e definições de privacidade (conta privada, bloquear, denunciar).
 
 ## Valores importantes (não inventes outros)
-- Recompensa por publicação: ${POST_REWARD_MT} MT quando a publicação atinge pelo menos ${ELIGIBLE_VIEWS} visualizações.
+- Recompensa por publicação: ${POST_REWARD_MT} MT por cada bloco de ${ELIGIBLE_VIEWS} visualizações (${ELIGIBLE_VIEWS} vistas = ${POST_REWARD_MT} MT, ${ELIGIBLE_VIEWS * 2} vistas = ${POST_REWARD_MT * 2} MT, e assim por diante).
+- Recompensa por reels: ${WATCH_REWARD_MT} MT por cada reel de outro criador assistido até ao fim. Os reels próprios não contam e cada reel paga uma vez por dia.
 - Bónus por convite: ${REFERRAL_BONUS_MT} MT por cada amigo que se registar com o teu link de convite.
 - Levantamento mínimo: ${MIN_WITHDRAW_MT} MT, via M-Pesa (números 84/85) ou e-Mola (86/87/88).
 - Verificação de conta: ${VERIFY_PRICE_MT} MT por ${VERIFY_DAYS} dias.
@@ -43,7 +44,7 @@ Rede social moçambicana para partilhar publicações (fotos, vídeos, textos), 
 - Suporte humano: ${SUPPORT_EMAIL} ou ${SUPPORT_PHONE}. Pedidos podem ser abertos em Suporte → Pedidos.
 
 ## Passos úteis
-- Recuperar palavra-passe: Iniciar sessão → "Esqueceu-se da palavra-passe?" → escrever email ou @utilizador → abrir o link do email → definir nova palavra-passe em /redefinir.
+- Recuperar palavra-passe: Iniciar sessão → "Precisa de ajuda?" / "Não está a conseguir entrar?" → escrever o email ou @utilizador → escolher a nova palavra-passe → abrir a notificação WorldChat num dispositivo onde a conta está ligada e tocar em "Aprovar" (o pedido expira em 15 minutos). A nova palavra-passe fica ativa assim que for aprovada. Alternativa: "Esqueceu-se da palavra-passe?" → abrir o link do email → definir nova palavra-passe em /redefinir.
 - Código de acesso rápido (2FA): Definições → Segurança → Código de acesso rápido → Configurar → ler o QR com Google Authenticator, Authy ou Microsoft Authenticator → confirmar o código de 6 dígitos. Depois, na página de entrada, usar "Entrar com código de acesso" com o teu email/@utilizador e o código de 6 dígitos, sem precisar de palavra-passe.
 - Instalar no iPhone: abrir no Safari → botão Partilhar → Adicionar ao Ecrã Principal. Abrir a app pelo ícone e ativar Definições → Notificações (no iPhone, as notificações web só funcionam depois de instalada e com iOS 16.4+).
 - Notificações no Android/Chrome: Definições → Notificações → ativar o interruptor e permitir notificações no navegador.

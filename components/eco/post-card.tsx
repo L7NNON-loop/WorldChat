@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import {
   Bookmark,
+  Coins,
   Copy,
   Eye,
   Flag,
@@ -25,17 +26,19 @@ import { limitToLast } from '@/lib/query'
 import { deleteComment, deletePost, recordView, setReaction, toggleSave } from '@/lib/api'
 import { useAuth } from '@/lib/auth-context'
 import {
-  ELIGIBLE_VIEWS,
+  POST_REWARD_MT,
   REACTIONS,
   activeAd,
   appleEmojiUrl,
   formatCount,
   formatDate,
-  isEligible,
+  postEarnings,
   postKind,
+  rewardProgress,
   safeMediaFilter,
   timeAgo,
   totalViews,
+  viewsToNextReward,
 } from '@/lib/constants'
 import { extractGroupLinkIds } from '@/lib/group-link'
 import { useList, useRtdb, useUser } from '@/lib/hooks'
@@ -239,7 +242,7 @@ export function PostHeader({
 }) {
   const profileHref = `/u/${author?.username ?? ''}`
   return (
-    <header className={cn('flex items-start gap-2.5 px-4 pb-1 pt-3.5', className)}>
+    <header className={cn('flex items-start gap-2.5 px-3.5 pb-1 pt-3', className)}>
       <Link href={profileHref} className="shrink-0" aria-label={`Perfil de ${author?.username ?? 'autor'}`}>
         <Avatar user={author} size={38} />
       </Link>
@@ -304,6 +307,7 @@ export function PostCard({
   const mediaRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const views = totalViews(post)
+  const earned = postEarnings(post)
   const isMine = user?.uid === post.uid
   const kind = postKind(post)
   const ad = activeAd(post)
@@ -382,7 +386,11 @@ export function PostCard({
   return (
     <article
       ref={articleRef}
-      className={cn('feed-item no-select overflow-hidden bg-card', !hideHeader && 'rounded-3xl border', className)}
+      className={cn(
+        'feed-item no-select overflow-hidden bg-card',
+        !hideHeader && 'rounded-2xl border border-border/80 shadow-[0_1px_3px_rgba(11,26,26,0.05)]',
+        className,
+      )}
     >
       {!hideHeader && (
         <PostHeader post={post} author={author} musicObserveRef={articleRef}>
@@ -398,7 +406,7 @@ export function PostCard({
       )}
 
       {ad && (
-        <div className="px-4 pb-2 pt-1">
+        <div className="px-3.5 pb-2 pt-1">
           <AdEmblem sponsor={ad.sponsor} location={ad.location} />
         </div>
       )}
@@ -474,9 +482,9 @@ export function PostCard({
           />
         )}
         {heartBurst}
-        {isEligible(post) && (
-          <span className="absolute left-3 top-3 z-10 rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow">
-            +10 MT
+        {earned > 0 && (
+          <span className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-full bg-reward px-2.5 py-1 text-[11px] font-extrabold text-reward-foreground shadow-md">
+            <Coins className="size-3.5" aria-hidden /> +{earned} MT
           </span>
         )}
         <Link
@@ -488,11 +496,21 @@ export function PostCard({
         </Link>
       </div>
 
-      <div className="flex flex-col gap-1.5 px-4 pb-3.5 pt-2.5">
-        <div className="flex items-center gap-4">
-          <ReactionButton mine={social.mine} onReact={social.react} />
-          <Link href={`${postHref}#comentarios`} aria-label="Comentários" className="flex size-8 items-center justify-center transition active:scale-90">
-            <MessageCircle className="size-[26px] -scale-x-100" strokeWidth={1.7} />
+      <div className="flex flex-col gap-2 px-3.5 pb-3.5 pt-2.5">
+        <div className="flex items-center gap-1.5">
+          <div className="flex h-9 items-center rounded-full bg-muted/70 pl-0.5 pr-3">
+            <ReactionButton mine={social.mine} onReact={social.react} />
+            <span className="text-xs font-bold tabular-nums text-foreground/80">
+              {social.likeTotal > 0 ? formatCount(social.likeTotal) : 'Gosto'}
+            </span>
+          </div>
+          <Link
+            href={`${postHref}#comentarios`}
+            aria-label={`${post.commentCount ?? 0} comentários`}
+            className="flex h-9 items-center gap-1.5 rounded-full bg-muted/70 px-2.5 text-xs font-bold tabular-nums text-foreground/80 transition hover:bg-muted"
+          >
+            <MessageCircle className="size-[19px] -scale-x-100" strokeWidth={1.9} />
+            {formatCount(post.commentCount ?? 0)}
           </Link>
           <button
             type="button"
@@ -501,26 +519,29 @@ export function PostCard({
               toast.success('Link copiado!')
             }}
             aria-label="Partilhar"
-            className="flex size-8 items-center justify-center transition active:scale-90"
+            className="flex size-9 items-center justify-center rounded-full bg-muted/70 text-foreground/80 transition hover:bg-muted active:scale-95"
           >
-            <Send className="size-[24px]" strokeWidth={1.7} />
+            <Send className="size-[18px]" strokeWidth={1.9} />
           </button>
           <button
             type="button"
             onClick={social.save}
             aria-label={social.saved ? 'Remover dos guardados' : 'Guardar'}
-            className="ml-auto flex size-8 items-center justify-center transition active:scale-90"
+            className={cn(
+              'ml-auto flex size-9 items-center justify-center rounded-full transition active:scale-95',
+              social.saved ? 'bg-primary/10 text-primary' : 'bg-muted/70 text-foreground/80 hover:bg-muted',
+            )}
           >
-            <Bookmark className={cn('size-[25px]', social.saved && 'fill-foreground')} strokeWidth={1.7} />
+            <Bookmark className={cn('size-[18px]', social.saved && 'fill-current')} strokeWidth={1.9} />
           </button>
         </div>
 
         {social.likeTotal > 0 && (
-          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
             <span className="flex -space-x-1">
               {social.top.map((r) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={r.key} src={appleEmojiUrl(r.code)} alt={r.label} className="size-4 rounded-full ring-2 ring-background" />
+                <img key={r.key} src={appleEmojiUrl(r.code)} alt={r.label} className="size-4 rounded-full ring-2 ring-card" />
               ))}
             </span>
             {formatCount(social.likeTotal)} {social.likeTotal === 1 ? 'reação' : 'reações'}
@@ -549,7 +570,7 @@ export function PostCard({
           <GroupInviteCard key={gid} groupId={gid} className="mt-0.5" />
         ))}
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
           <time dateTime={new Date(post.createdAt).toISOString()}>{formatDate(post.createdAt)}</time>
           <span aria-hidden>·</span>
           <Link href={`${postHref}#comentarios`} className="font-medium transition hover:text-foreground">
@@ -560,9 +581,35 @@ export function PostCard({
                 : `Ver todos os ${post.commentCount} comentários`}
           </Link>
         </div>
-        <span className="flex items-center gap-1 text-[11px] text-muted-foreground" title={`${ELIGIBLE_VIEWS} visualizações para ganhar`}>
-          <Eye className="size-3.5" /> {formatCount(views)} visualizações
-        </span>
+
+        <div className="mt-0.5 flex flex-col gap-1.5 rounded-xl bg-muted/50 px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="flex min-w-0 items-center gap-1 font-medium text-muted-foreground">
+              <Eye className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{formatCount(views)} visualizações</span>
+            </span>
+            {earned > 0 ? (
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-reward px-1.5 py-0.5 text-[10.5px] font-extrabold leading-none text-reward-foreground">
+                +{earned} MT
+              </span>
+            ) : (
+              <span className="shrink-0 whitespace-nowrap font-bold text-foreground/80">
+                {viewsToNextReward(views)} vistas para +{POST_REWARD_MT} MT
+              </span>
+            )}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-border/70" aria-hidden>
+            <div
+              className="h-full rounded-full bg-reward transition-all"
+              style={{ width: `${rewardProgress(views)}%` }}
+            />
+          </div>
+          {earned > 0 && (
+            <p className="text-[10.5px] font-medium leading-none text-muted-foreground">
+              Próximo prémio: {viewsToNextReward(views)} vistas para +{POST_REWARD_MT} MT
+            </p>
+          )}
+        </div>
       </div>
 
       <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Opções da publicação">

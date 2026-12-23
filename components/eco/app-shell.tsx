@@ -26,11 +26,12 @@ import { supabaseConfigured } from '@/lib/config'
 import { useNotifications } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { AssistantLauncher } from './assistant-launcher'
+import { AssistantMark } from './assistant-icon'
 import { Avatar } from './avatar'
 import { AuthScreen } from './auth-screen'
 import { DevCredit } from './dev-credit'
 import { SuspendedScreen } from './identity-check'
-import { Logo, LogoMark } from './logo'
+import { Logo, LogoMark, Wordmark } from './logo'
 import { NotificationWatcher } from './notification-watcher'
 import { Onboarding } from './onboarding'
 import { PushSync } from './push-sync'
@@ -223,7 +224,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               >
                 <span className="relative flex shrink-0 items-center justify-center">
-                  <Icon className="size-[22px] transition group-hover:scale-105" strokeWidth={active(href) ? 2.5 : 1.8} />
+                  {href === '/assistente' ? (
+                    <AssistantMark className="size-[22px] rounded-[7px]" iconClassName="size-3.5" />
+                  ) : (
+                    <Icon className="size-[22px] transition group-hover:scale-105" strokeWidth={active(href) ? 2.5 : 1.8} />
+                  )}
                   {href === '/notificacoes' && <CountBadge count={unread} />}
                   {href === '/mensagens' && <CountBadge count={unreadMessages} />}
                 </span>
@@ -259,32 +264,56 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {!immersive && (
-          <header className="sticky top-0 z-30 flex h-[calc(3.25rem+env(safe-area-inset-top))] items-center justify-between border-b bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-            <Link href="/" aria-label="WorldChat início">
-              <Logo />
+          <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-2 border-b border-border/70 bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+            <Link href="/" aria-label="WorldChat início" className="min-w-0 shrink">
+              <span className="flex items-center gap-1.5">
+                <LogoMark className="size-8" />
+                <Wordmark className="text-lg leading-none" />
+                <span className="sr-only">WorldChat</span>
+              </span>
             </Link>
-            <div className="flex items-center gap-0.5">
-              <ThemeQuickToggle className="size-8 border-0 bg-transparent" />
+            <div className="flex shrink-0 items-center gap-1">
               {isAdmin && (
-                <Link href={adminHref} className="rounded-full p-1.5 text-primary" aria-label="Painel admin">
-                  <ShieldCheck className="size-[22px]" />
+                <Link
+                  href={adminHref}
+                  className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary"
+                  aria-label="Painel admin"
+                >
+                  <ShieldCheck className="size-[20px]" />
                 </Link>
               )}
-              <Link href="/carteira" className="rounded-full p-1.5" aria-label="Carteira">
-                <Wallet className="size-[22px]" />
-              </Link>
-              <Link href="/notificacoes" className="relative rounded-full p-1.5" aria-label={unread > 0 ? `Notificações, ${unread} não lidas` : 'Notificações'}>
-                <Bell className="size-[22px]" />
-                <CountBadge count={unread} />
-              </Link>
               <Link
-                href="/mensagens"
-                className="relative rounded-full p-1.5"
-                aria-label={unreadMessages > 0 ? `Mensagens, ${unreadMessages} não lidas` : 'Mensagens'}
+                href="/assistente"
+                className="flex size-9 items-center justify-center rounded-full border border-primary/25 bg-primary/[0.07] shadow-sm transition active:scale-95"
+                aria-label="Assistente WorldChat"
               >
-                <MessageCircle className="size-[22px]" />
-                <CountBadge count={unreadMessages} />
+                <AssistantMark className="size-8 rounded-full" iconClassName="size-[18px]" />
               </Link>
+              <div className="flex items-center gap-0.5 rounded-full border border-border/70 bg-card/80 p-1 shadow-sm">
+                <Link
+                  href="/carteira"
+                  className="flex size-8 items-center justify-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-foreground active:scale-95"
+                  aria-label="Carteira"
+                >
+                  <Wallet className="size-[19px]" />
+                </Link>
+                <Link
+                  href="/notificacoes"
+                  className="relative flex size-8 items-center justify-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-foreground active:scale-95"
+                  aria-label={unread > 0 ? `Notificações, ${unread} não lidas` : 'Notificações'}
+                >
+                  <Bell className="size-[19px]" />
+                  <CountBadge count={unread} />
+                </Link>
+                <Link
+                  href="/mensagens"
+                  className="relative flex size-8 items-center justify-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-foreground active:scale-95"
+                  aria-label={unreadMessages > 0 ? `Mensagens, ${unreadMessages} não lidas` : 'Mensagens'}
+                >
+                  <MessageCircle className="size-[19px]" />
+                  <CountBadge count={unreadMessages} />
+                </Link>
+              </div>
             </div>
           </header>
         )}
@@ -295,7 +324,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Navegação inferior"
           className={cn(
             'fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.7rem,env(safe-area-inset-bottom))] md:hidden',
-            (pathname.startsWith('/criar') || /^\/mensagens\/.+/.test(pathname)) && 'hidden',
+            (pathname.startsWith('/criar') || pathname.startsWith('/assistente') || /^\/mensagens\/.+/.test(pathname)) &&
+              'hidden',
           )}
         >
           <div

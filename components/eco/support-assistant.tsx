@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Bot, RotateCcw, SendHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, RotateCcw, SendHorizontal } from 'lucide-react'
 import { supabaseConfigured } from '@/lib/config'
 import { getSupabase } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
+import { AssistantMark } from './assistant-icon'
 import { Spinner } from './modal'
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string }
@@ -69,12 +70,9 @@ async function accessToken(): Promise<string | null> {
 }
 
 export function SupportAssistant({
-  fill = false,
   onClose,
   className,
 }: {
-  /** Stretch to the parent's height (used by the floating panel and the full-page assistant). */
-  fill?: boolean
   onClose?: () => void
   className?: string
 }) {
@@ -164,141 +162,139 @@ export function SupportAssistant({
     } catch {
       /* ignore */
     }
+    inputRef.current?.focus()
   }
 
   const showSuggestions = messages.length === 1 && !busy
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className={cn(
-        'flex min-h-0 flex-col overflow-hidden border bg-card shadow-sm',
-        fill ? 'h-full rounded-none sm:rounded-3xl' : 'rounded-3xl',
-        className,
-      )}
-    >
-      <header className="flex items-center gap-3 border-b bg-card px-4 py-3">
-        <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Bot className="size-5" aria-hidden />
-          <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-online" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="flex items-center gap-1.5 font-display text-sm font-bold leading-tight">
-            Assistente WorldChat
-            <span className="rounded-full border px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-              IA
-            </span>
-          </h2>
-          <p className="text-[11px] text-muted-foreground">Online · respostas inteligentes sobre o sistema</p>
-        </div>
-        <button
-          type="button"
-          onClick={reset}
-          disabled={busy || messages.length === 1}
-          className="flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
-          aria-label="Começar nova conversa"
-        >
-          <RotateCcw className="size-3.5" aria-hidden /> Nova
-        </button>
-        {onClose && (
+    <section aria-labelledby={titleId} className={cn('flex min-h-0 flex-1 flex-col bg-background', className)}>
+      <header className="shrink-0 border-b bg-background/90 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-muted active:scale-95"
+              aria-label="Voltar"
+            >
+              <ArrowLeft className="size-5" aria-hidden />
+            </button>
+          )}
+          <AssistantMark className="size-11 rounded-full" iconClassName="size-6" />
+          <div className="min-w-0 flex-1">
+            <h1 id={titleId} className="truncate font-display text-[15px] font-bold leading-tight">
+              Assistente
+            </h1>
+            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-online" aria-hidden /> WorldChat · Online
+            </p>
+          </div>
           <button
             type="button"
-            onClick={onClose}
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            aria-label="Fechar assistente"
+            onClick={reset}
+            disabled={busy || messages.length === 1}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
+            aria-label="Começar nova conversa"
           >
-            <X className="size-[18px]" aria-hidden />
+            <RotateCcw className="size-3.5" aria-hidden /> Nova
           </button>
-        )}
+        </div>
       </header>
 
       <div
-        className={cn(
-          'no-scrollbar flex flex-col gap-2.5 overflow-y-auto scroll-smooth px-3.5 py-4 sm:px-4',
-          fill ? 'min-h-0 flex-1' : 'h-[min(56dvh,26rem)] min-h-64',
-        )}
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto scroll-smooth"
         role="log"
         aria-live="polite"
         aria-label="Conversa com o assistente"
       >
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn(
-              'max-w-[86%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed',
-              message.role === 'user'
-                ? 'ml-auto rounded-br-md bubble-mine'
-                : 'mr-auto rounded-bl-md bg-muted text-foreground',
-            )}
-          >
-            {message.content}
-          </div>
-        ))}
-        {busy && (
-          <div
-            className="mr-auto flex items-center gap-1 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3 text-foreground"
-            aria-label="O assistente está a escrever"
-          >
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                className="size-1.5 animate-typing-dot rounded-full bg-muted-foreground"
-                style={{ animationDelay: `${dot * 0.16}s` }}
-              />
-            ))}
-          </div>
-        )}
-        <div ref={endRef} />
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={cn('flex items-end gap-2', message.role === 'user' ? 'justify-end' : 'justify-start')}
+            >
+              {message.role === 'assistant' && <AssistantMark className="mb-0.5 size-8 rounded-full" iconClassName="size-4" />}
+              <div
+                className={cn(
+                  'max-w-[82%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm',
+                  message.role === 'user'
+                    ? 'rounded-br-md bubble-mine'
+                    : 'rounded-bl-md border bg-card text-card-foreground',
+                )}
+              >
+                {message.content}
+              </div>
+            </div>
+          ))}
+          {busy && (
+            <div className="flex items-end gap-2" aria-label="O assistente está a escrever">
+              <AssistantMark className="mb-0.5 size-8 rounded-full" iconClassName="size-4" />
+              <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border bg-card px-4 py-3.5">
+                {[0, 1, 2].map((dot) => (
+                  <span
+                    key={dot}
+                    className="size-1.5 animate-typing-dot rounded-full bg-muted-foreground"
+                    style={{ animationDelay: `${dot * 0.16}s` }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-2 border-t px-3.5 pb-3.5 pt-3 sm:px-4">
-        {showSuggestions && (
-          <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5" aria-label="Perguntas sugeridas">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => void send(suggestion)}
-                className="flex shrink-0 items-center gap-1.5 rounded-full border bg-background px-3 py-1.5 text-[11px] font-semibold transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
-              >
-                <Sparkles className="size-3" aria-hidden /> {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-xs font-medium text-destructive">
-            {error}
+      <div className="shrink-0 border-t bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-2.5">
+          {showSuggestions && (
+            <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5" aria-label="Perguntas sugeridas">
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void send(suggestion)}
+                  className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {error}
+            </p>
+          )}
+          <form onSubmit={submit} className="flex items-center gap-2">
+            <label htmlFor={inputId} className="sr-only">
+              Escreva a sua mensagem
+            </label>
+            <input
+              ref={inputRef}
+              id={inputId}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Escreva a sua dúvida..."
+              maxLength={1500}
+              autoComplete="off"
+              enterKeyHint="send"
+              className="h-12 flex-1 rounded-full border bg-muted/50 px-4 text-[15px] outline-none transition placeholder:text-muted-foreground focus:border-primary focus:bg-background"
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              aria-label="Enviar mensagem"
+              className="flex size-12 shrink-0 items-center justify-center rounded-full assistant-mark shadow-md shadow-primary/25 transition hover:brightness-105 active:scale-95 disabled:opacity-45"
+            >
+              {busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-[19px]" aria-hidden />}
+            </button>
+          </form>
+          <p className="text-center text-[10px] leading-relaxed text-muted-foreground">
+            Respostas geradas por inteligência artificial. Nunca partilhe palavras-passe nem códigos de acesso.
           </p>
-        )}
-        <form onSubmit={submit} className="flex items-center gap-2">
-          <label htmlFor={inputId} className="sr-only">
-            Escreva a sua mensagem
-          </label>
-          <input
-            ref={inputRef}
-            id={inputId}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Escreva a sua dúvida..."
-            maxLength={1500}
-            autoComplete="off"
-            enterKeyHint="send"
-            className="h-11 flex-1 rounded-full border bg-muted/50 px-4 text-[15px] outline-none transition placeholder:text-muted-foreground focus:border-primary focus:bg-background"
-          />
-          <button
-            type="submit"
-            disabled={busy || !input.trim()}
-            aria-label="Enviar mensagem"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/20 transition hover:opacity-90 active:scale-95 disabled:opacity-45"
-          >
-            {busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-[18px]" aria-hidden />}
-          </button>
-        </form>
-        <p className="text-center text-[10px] leading-relaxed text-muted-foreground">
-          Respostas geradas por inteligência artificial. Nunca partilhe palavras-passe nem códigos de acesso.
-        </p>
+        </div>
       </div>
     </section>
   )

@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coins,
   Copy,
   CreditCard,
   Eye,
@@ -37,14 +38,17 @@ import {
   MIN_WITHDRAW_MT,
   POST_REWARD_MT,
   REFERRAL_BONUS_MT,
+  WATCH_REWARD_MT,
   computeMedals,
   formatCount,
   formatMT,
   isEligible,
   postEarnings,
   postKind,
+  rewardProgress,
   timeAgo,
   totalViews,
+  viewsToNextReward,
   type MedalId,
 } from '@/lib/constants'
 import { useAllUsers, useCount, useRtdb, useWalletBalance } from '@/lib/hooks'
@@ -225,7 +229,7 @@ export function WalletView() {
         <Stat label="Ganho com convites" value={formatMT(balance.commissionTotal)} />
       </section>
       <p className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">
-        Conteúdo {formatMT(balance.postEarned)} · Gastos {formatMT(balance.spent)}
+        Conteúdo {formatMT(balance.postEarned)} · Reels {formatMT(balance.watchEarned)} · Gastos {formatMT(balance.spent)}
       </p>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto" role="tablist" aria-label="Secções da carteira">
@@ -250,8 +254,42 @@ export function WalletView() {
           <section className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
             <Stat label="Publicações" value={String(balance.mine.length)} />
             <Stat label="Elegíveis" value={String(eligibleCount)} />
-            <Stat label="Por publicação" value={`${POST_REWARD_MT} MT`} />
+            <Stat label={`A cada ${ELIGIBLE_VIEWS} vistas`} value={`${POST_REWARD_MT} MT`} />
             <Stat label="Total gasto" value={formatMT(balance.spent)} />
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-3xl border bg-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display text-sm font-bold">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-reward text-reward-foreground">
+                  <Coins className="size-4" aria-hidden />
+                </span>
+                Como ganhar MT
+              </h2>
+              <span className="rounded-full bg-reward px-2.5 py-1 text-[11px] font-extrabold text-reward-foreground">
+                Reels {formatMT(balance.watchEarned)}
+              </span>
+            </div>
+            <ul className="flex flex-col gap-2.5 text-[12.5px] leading-relaxed">
+              <li className="flex gap-2.5">
+                <span className="mt-0.5 shrink-0 self-start rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary">
+                  +{POST_REWARD_MT} MT
+                </span>
+                <span className="text-muted-foreground">
+                  Por cada {ELIGIBLE_VIEWS} visualizações numa publicação sua. Aos {ELIGIBLE_VIEWS} vistas ganha{' '}
+                  {POST_REWARD_MT} MT, aos {ELIGIBLE_VIEWS * 2} ganha mais {POST_REWARD_MT} MT, e assim por diante.
+                </span>
+              </li>
+              <li className="flex gap-2.5">
+                <span className="mt-0.5 shrink-0 self-start rounded-md bg-reward px-1.5 py-0.5 text-[11px] font-extrabold text-reward-foreground">
+                  +{WATCH_REWARD_MT} MT
+                </span>
+                <span className="text-muted-foreground">
+                  Por cada reel de outro criador que assiste até ao fim. Os seus próprios reels não contam e cada reel paga
+                  uma vez por dia.
+                </span>
+              </li>
+            </ul>
           </section>
 
           <section className="flex flex-col gap-3">
@@ -271,29 +309,28 @@ export function WalletView() {
                     <Eye className="size-4" /> {formatCount(totalViews(best))} visualizações
                   </div>
                   <div>
-                    {isEligible(best) ? (
+                    {postEarnings(best) > 0 && (
                       <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
                         Rendeu {formatMT(postEarnings(best))}
                       </span>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary"
-                            style={{ width: `${Math.min(100, (totalViews(best) / ELIGIBLE_VIEWS) * 100)}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted-foreground">
-                          Faltam {Math.max(0, ELIGIBLE_VIEWS - totalViews(best))} visualizações para ganhar
-                        </span>
-                      </div>
                     )}
+                    <div className="mt-1.5 flex flex-col gap-1">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${rewardProgress(totalViews(best))}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        Faltam {viewsToNextReward(totalViews(best))} visualizações para +{POST_REWARD_MT} MT
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
             ) : (
               <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-                Publique conteúdo. Cada publicação com {ELIGIBLE_VIEWS}+ visualizações rende {POST_REWARD_MT} MT.
+                Publique conteúdo. Cada bloco de {ELIGIBLE_VIEWS} visualizações numa publicação rende {POST_REWARD_MT} MT.
               </p>
             )}
           </section>
@@ -418,7 +455,7 @@ export function WalletView() {
             <ul className="flex flex-col gap-3">
               {balance.mine.map((p) => {
                 const views = totalViews(p)
-                const pct = Math.min(100, Math.round((views / ELIGIBLE_VIEWS) * 100))
+                const pct = rewardProgress(views)
                 return (
                   <li key={p.id} className="flex gap-3 rounded-2xl border p-3">
                     <Link href={`/p/${p.id}`} className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -440,20 +477,19 @@ export function WalletView() {
                         </span>
                         <span>{timeAgo(p.createdAt)}</span>
                       </div>
-                      {isEligible(p) ? (
+                      {postEarnings(p) > 0 && (
                         <span className="w-fit rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
                           Rendeu {formatMT(postEarnings(p))}
                         </span>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
-                            {Math.max(0, ELIGIBLE_VIEWS - views)} vistas para {POST_REWARD_MT} MT
-                          </span>
-                        </div>
                       )}
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          {viewsToNextReward(views)} vistas para +{POST_REWARD_MT} MT
+                        </span>
+                      </div>
                       <Link href={`/anuncios?post=${p.id}`} className="flex w-fit items-center gap-1 text-xs font-semibold text-accent hover:underline">
                         <Megaphone className="size-3.5" /> Turbinar publicação
                       </Link>
